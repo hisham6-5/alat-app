@@ -1465,6 +1465,90 @@ body.sb-collapsed .nav-item[data-page="settings"],body.sb-collapsed .nav-item[da
 .pimg-prev img{width:100%;height:100%;object-fit:cover}
 @media print{.pthumb{display:none}}
 </style>
+<style id="navtop-css">
+/* ============ شريط تنقل علوي + حركة سايلة (بدون مكتبات) ============ */
+body.nav-top .sidebar{display:none!important}
+body.nav-top .main{margin-right:0!important;margin-left:0!important}
+body.nav-top .menu-btn{display:none!important}
+body.nav-top .overlay-bg{display:none!important}
+
+#topnav{
+  position:sticky;top:var(--tb-h,56px);z-index:140;color:#fff;
+  background:linear-gradient(185deg,#142b6e 0%,#0f2257 48%,#0b1a45 100%);
+  box-shadow:0 1px 0 rgba(255,255,255,.07),0 10px 26px rgba(6,14,40,.16);
+}
+#topnav::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(120% 170% at 100% 0,rgba(96,140,255,.30),transparent 62%),
+             radial-gradient(90% 150% at 0 100%,rgba(245,183,59,.10),transparent 66%)}
+.topnav-in{position:relative;z-index:1;display:flex;align-items:center}
+
+body.nav-top #nav{
+  position:relative;flex:1 1 auto;min-width:0;margin:0;
+  display:flex;align-items:center;gap:3px;
+  padding:8px 12px!important;
+  overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;
+  overscroll-behavior-x:contain;
+}
+body.nav-top #nav::-webkit-scrollbar{display:none;width:0;height:0}
+
+body.nav-top .nav-item{
+  flex:0 0 auto!important;margin:0!important;padding:0 13px!important;height:40px!important;
+  border-radius:12px!important;display:flex!important;align-items:center!important;gap:8px;
+  font-size:13px!important;font-weight:500;line-height:1;white-space:nowrap;
+  color:rgba(255,255,255,.80)!important;background:transparent!important;box-shadow:none!important;
+  position:relative;z-index:1;user-select:none;cursor:pointer;
+  transition:color .18s ease,background .18s ease,transform .18s ease;
+}
+body.nav-top .nav-item:hover{background:rgba(255,255,255,.09)!important;color:#fff!important;transform:translateY(-1px)}
+body.nav-top .nav-item.active{background:transparent!important;box-shadow:none!important;color:#fff!important;font-weight:800}
+body.nav-top .nav-item.active::after{display:none!important}
+body.nav-top .nav-item.active:hover{background:transparent!important}
+body.nav-top .nav-item:focus-visible{outline:2px solid #ffd77a;outline-offset:-2px;box-shadow:none!important}
+body.nav-top .nav-item .ico{width:26px!important;height:26px!important;flex:0 0 26px!important;border-radius:8px;display:flex;align-items:center;justify-content:center}
+body.nav-top .nav-item .ico svg{width:16px;height:16px}
+body.nav-top .nav-item .nl{display:inline!important}
+body.nav-top .nav-sep{flex:0 0 1px;width:1px;height:22px;margin:0 6px;background:rgba(255,255,255,.16);border-radius:2px}
+body.nav-top .nav-label{display:none!important}
+body.nav-top .nbadge{position:static!important;margin-inline-start:6px;min-width:18px;height:18px;font-size:10.5px;padding:0 5px}
+body.nav-top .nav-item[data-page="settings"],body.nav-top .nav-item[data-page="guide"]{
+  background:transparent!important;box-shadow:none!important;bottom:auto!important;min-height:0!important}
+
+/* الحركة السايلة: مستطيل واحد يتحرك ويتمدّد بين العناصر */
+#navPill{position:absolute;top:0;left:0;width:0;height:0;pointer-events:none;z-index:0;opacity:0;
+  transition:opacity .22s ease;will-change:left,width,top,height}
+#navPill.on{opacity:1}
+#navPill .np-body{position:absolute;inset:0;border-radius:12px;
+  background:linear-gradient(270deg,rgba(255,255,255,.30),rgba(255,255,255,.13) 55%,rgba(255,255,255,.08));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 0 1px 0 rgba(255,255,255,.32),
+    0 6px 16px rgba(3,10,34,.30),0 0 26px rgba(130,170,255,.20);
+  -webkit-clip-path:inset(0 round 12px);clip-path:inset(0 round 12px)}
+
+/* أوضاع لون القائمة الموجودة في الإعدادات تفضل شغالة */
+body.nav-top.sb-solid #topnav{background:var(--primary-d)}
+body.nav-top.sb-dark #topnav{background:linear-gradient(185deg,#0d1730,#080f22)}
+body.nav-top.sb-light #topnav{background:#fff;color:#0f172a;box-shadow:0 1px 0 var(--border),0 8px 24px rgba(18,30,66,.07)}
+body.nav-top.sb-light #topnav::before{background:radial-gradient(120% 170% at 100% 0,rgba(47,99,230,.10),transparent 62%)}
+body.nav-top.sb-light .nav-item{color:#334155!important}
+body.nav-top.sb-light .nav-item:hover{background:#f1f5f9!important;color:#0f172a!important}
+body.nav-top.sb-light .nav-item.active{color:var(--primary-d)!important}
+body.nav-top.sb-light .nav-sep{background:rgba(15,23,42,.10)}
+body.nav-top.sb-light #navPill .np-body{background:color-mix(in srgb,var(--primary) 12%,#fff);
+  box-shadow:inset 0 0 0 1px rgba(15,23,42,.07),0 8px 18px rgba(15,30,70,.10)}
+
+@media(max-width:900px){
+  body.nav-top #nav{padding:6px 8px!important}
+  body.nav-top .nav-item{height:auto!important;min-height:46px!important;padding:0 11px!important;font-size:12.5px!important;gap:7px}
+  body.nav-top .nav-item .ico{width:24px!important;height:24px!important;flex-basis:24px!important}
+  body.nav-top .nav-item .ico svg{width:15px;height:15px}
+  body.nav-top .nav-item[data-page="settings"],body.nav-top .nav-item[data-page="guide"]{
+    padding-inline:11px!important;min-height:46px!important;bottom:auto!important}
+}
+@media print{
+  #topnav{display:none!important}
+  body.nav-top .main{margin:0!important}
+}
+</style>
 </head>
 <body class="login-locked">
 
@@ -9787,6 +9871,152 @@ updateBadges();
 </script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+</script>
+<script id="navtop-js">
+/* ===== شريط تنقل علوي + حركة سايلة (بدون أي مكتبة خارجية) ===== */
+(function(){
+'use strict';
+var nav=document.getElementById('nav');
+var main=document.querySelector('.main');
+var content=document.getElementById('content');
+if(!nav||!main||!content||document.getElementById('topnav')) return;
+
+var topnav=null,pill=null,cur=null,raf=0,reduce=false;
+try{ reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+
+function build(){
+  topnav=document.createElement('div');
+  topnav.id='topnav';
+  topnav.className='no-print';
+  var inner=document.createElement('div');
+  inner.className='topnav-in';
+  topnav.appendChild(inner);
+  main.insertBefore(topnav,content);
+  inner.appendChild(nav);
+  document.body.classList.add('nav-top');
+}
+
+function ensurePill(){
+  if(!pill||!pill.isConnected){
+    pill=document.createElement('div');
+    pill.id='navPill';
+    pill.setAttribute('aria-hidden','true');
+    pill.innerHTML='<i class="np-body"></i>';
+    nav.insertBefore(pill,nav.firstChild);
+  }
+  return pill;
+}
+
+function target(){
+  var a=nav.querySelector('.nav-item.active');
+  if(!a) return null;
+  var l=a.offsetLeft,t=a.offsetTop;
+  return {l:l,t:t,r:l+a.offsetWidth,b:t+a.offsetHeight};
+}
+
+function paint(){
+  if(!pill||!cur) return;
+  pill.style.left=cur.l+'px';
+  pill.style.top=cur.t+'px';
+  pill.style.width=Math.max(0,cur.r-cur.l)+'px';
+  pill.style.height=Math.max(0,cur.b-cur.t)+'px';
+}
+
+function snap(){
+  var t=target();
+  ensurePill();
+  if(!t){ pill.classList.remove('on'); return; }
+  cur={l:t.l,t:t.t,r:t.r,b:t.b};
+  paint();
+  pill.classList.add('on');
+}
+
+/* منحنى الحركة: الحرف الرايح بيسبق بسرعة، والحرف اللي وراه بيلحقه متأخر شوية */
+function ease(kind,p){
+  if(kind==='lead') return 1-Math.pow(1-p,3);
+  var q=kind==='trail'?Math.max(0,(p-0.20)/0.80):p;
+  return q*q*(3-2*q);
+}
+
+function animate(){
+  var t=target();
+  if(!t) return;
+  ensurePill();
+  pill.classList.add('on');
+  if(!cur||reduce){ snap(); return; }
+  var s={l:cur.l,t:cur.t,r:cur.r,b:cur.b};
+  var dx=(t.l+t.r-s.l-s.r)/2, dy=(t.t+t.b-s.t-s.b)/2;
+  if(Math.abs(dx)<0.6&&Math.abs(dy)<0.6){ snap(); return; }
+  var dist=Math.max(Math.abs(t.l-s.l),Math.abs(t.r-s.r),Math.abs(t.t-s.t),Math.abs(t.b-s.b));
+  var D=Math.min(520,Math.max(280,230+dist*0.55));
+  var LEAD='lead',TRAIL='trail',MID='mid';
+  var el,et,er,eb;
+  if(Math.abs(dx)>=Math.abs(dy)){
+    if(dx>0){ er=LEAD; el=TRAIL; } else { el=LEAD; er=TRAIL; }
+    et=MID; eb=MID;
+  }else{
+    if(dy>0){ eb=LEAD; et=TRAIL; } else { et=LEAD; eb=TRAIL; }
+    el=MID; er=MID;
+  }
+  if(raf) cancelAnimationFrame(raf);
+  var t0=0;
+  function frame(ts){
+    if(!t0) t0=ts;
+    var p=Math.min(1,(ts-t0)/D);
+    cur.l=s.l+(t.l-s.l)*ease(el,p);
+    cur.r=s.r+(t.r-s.r)*ease(er,p);
+    cur.t=s.t+(t.t-s.t)*ease(et,p);
+    cur.b=s.b+(t.b-s.b)*ease(eb,p);
+    paint();
+    if(p>=1){ cur={l:t.l,t:t.t,r:t.r,b:t.b}; paint(); raf=0; return; }
+    raf=requestAnimationFrame(frame);
+  }
+  raf=requestAnimationFrame(frame);
+}
+
+function scrollActive(smooth){
+  var a=nav.querySelector('.nav-item.active');
+  if(!a) return;
+  var nr=nav.getBoundingClientRect(), ar=a.getBoundingClientRect(), pad=14;
+  if(ar.left<nr.left+pad||ar.right>nr.right-pad){
+    var d=(ar.left-nr.left)-(nr.width-ar.width)/2;
+    if(nav.scrollBy){ nav.scrollBy({left:d,behavior:(smooth&&!reduce)?'smooth':'auto'}); }
+    else { nav.scrollLeft+=d; }
+  }
+}
+
+function syncOffset(){
+  var tb=document.querySelector('.topbar');
+  var h=tb?Math.round(tb.getBoundingClientRect().height):56;
+  document.documentElement.style.setProperty('--tb-h',(h||56)+'px');
+}
+
+function start(){
+  try{ build(); }catch(e){ return; }
+  syncOffset();
+  snap();
+  scrollActive(false);
+  var mo=new MutationObserver(function(muts){
+    var re=false,act=false;
+    for(var i=0;i<muts.length;i++){
+      var m=muts[i];
+      if(m.type==='childList'){ re=true; }
+      else if(m.type==='attributes'&&m.target&&m.target.classList&&m.target.classList.contains('nav-item')){
+        if(m.target.classList.contains('active')) act=true;
+      }
+    }
+    if(re){ snap(); scrollActive(false); }
+    else if(act){ animate(); scrollActive(true); }
+  });
+  mo.observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+  window.addEventListener('resize',function(){ syncOffset(); snap(); },{passive:true});
+  if(window.ResizeObserver){ new ResizeObserver(function(){ syncOffset(); snap(); }).observe(nav); }
+  if(document.fonts&&document.fonts.ready){ document.fonts.ready.then(function(){ snap(); scrollActive(false); }); }
+  setTimeout(function(){ syncOffset(); snap(); scrollActive(false); },300);
+  setTimeout(function(){ syncOffset(); snap(); },1500);
+}
+if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',start); } else { start(); }
+})();
 </script>
 </body>
 </html>
