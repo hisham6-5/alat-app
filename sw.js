@@ -1,6 +1,6 @@
 /* AlAT..CO service worker — offline app shell.
-   لأي تحديث قادم: غيّر اسم الكاش (مثلاً alat-v7.2) حتى تصل النسخة الجديدة لكل جهاز. */
-const CACHE = 'alat-v7.2';
+   لأي تحديث قادم: غيّر اسم الكاش (مثلاً alat-v7.3) حتى تصل النسخة الجديدة لكل جهاز. */
+const CACHE = 'alat-v7.3';
 const ASSETS = [
   './',
   './index.html',

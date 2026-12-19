@@ -1548,6 +1548,62 @@ body.nav-top.sb-light #navPill .np-body{background:color-mix(in srgb,var(--prima
   #topnav{display:none!important}
   body.nav-top .main{margin:0!important}
 }
+/* ===== SHREDDER DELETE ANIMATION (visual only, no data changes) ===== */
+.shredx-stage{
+  --sx-blue-top:#3a76ff; --sx-blue:#1f56e0; --sx-blue-edge:#1442b4; --sx-blue-deep:#0b1d52;
+  --sx-on:#ffffff; --sx-on-dim:rgba(255,255,255,.72); --sx-led-off:rgba(255,255,255,.28);
+  --sx-paper:#ffffff; --sx-ink:#0f1c36; --sx-line:#e3e8f0; --sx-chad:#b4c0d4; --sx-accent:#2f6bff;
+  --sx-shadow:rgba(31,86,224,.4); --sx-shadow-soft:rgba(20,40,80,.12);
+  --sx-btn-w:220px; --sx-btn-h:64px; --sx-paper-w:96px; --sx-paper-h:120px;
+  position:relative; height:340px; max-width:100%; margin:0 auto; border-radius:16px; overflow:hidden;
+  background:radial-gradient(120% 80% at 50% 0%,#f4f7fd 0%,#e7ecf3 55%,#dbe3ef 100%);
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+}
+body.dark .shredx-stage{background:radial-gradient(120% 80% at 50% 0%,#1c2942 0%,#16203a 55%,#0e1728 100%)}
+.shredx-wrap{position:absolute;left:50%;top:132px;width:var(--sx-btn-w);transform:translateX(-50%)}
+.shredx-machine{
+  position:relative;z-index:2;display:block;width:100%;height:var(--sx-btn-h);padding:0;border:none;
+  border-radius:calc(var(--sx-btn-h)/2);color:var(--sx-on);font-weight:700;font-size:16px;
+  background:linear-gradient(180deg,var(--sx-blue-top) 0%,var(--sx-blue) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -4px 0 rgba(8,30,110,.35),0 2px 0 var(--sx-blue-edge),0 22px 30px -14px var(--sx-shadow);
+}
+.shredx-slot{position:absolute;top:-3px;left:50%;width:calc(var(--sx-paper-w) + 12px);height:7px;transform:translateX(-50%);border-radius:4px;background:var(--sx-blue-deep);box-shadow:inset 0 2px 2px rgba(0,0,0,.6);z-index:3}
+.shredx-teeth{position:absolute;bottom:-6px;left:50%;width:calc(var(--sx-paper-w) + 12px);height:9px;transform:translateX(-50%);border-radius:0 0 5px 5px;background:repeating-linear-gradient(90deg,#c9d8ff 0 5px,var(--sx-blue-deep) 5px 7px);z-index:3}
+.shredx-led{position:absolute;top:14px;right:20px;width:6px;height:6px;border-radius:50%;background:var(--sx-led-off);z-index:3;transition:background .2s}
+.shredx-wrap[data-state="busy"] .shredx-led{animation:shredx-blink .18s steps(2) infinite}
+.shredx-wrap[data-state="done"] .shredx-led{background:var(--sx-on)}
+@keyframes shredx-blink{0%{background:var(--sx-on)}100%{background:var(--sx-led-off)}}
+.shredx-state{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;z-index:2;opacity:0;transform:translateY(14px);transition:opacity .25s,transform .4s cubic-bezier(.2,1.3,.4,1);pointer-events:none}
+.shredx-wrap[data-state="busy"] .shredx-s-busy,
+.shredx-wrap[data-state="done"] .shredx-s-done{opacity:1;transform:none}
+.shredx-s-busy{color:var(--sx-on-dim);font-size:15px}
+.shredx-pct{display:inline-block;min-width:42px;color:var(--sx-on);font-weight:800;font-variant-numeric:tabular-nums}
+.shredx-bars{display:flex;align-items:flex-end;gap:3px;height:16px}
+.shredx-bars i{width:3px;height:100%;border-radius:2px;background:var(--sx-on);animation:shredx-eq .4s ease-in-out infinite alternate}
+.shredx-bars i:nth-child(2){animation-delay:-.15s}
+.shredx-bars i:nth-child(3){animation-delay:-.3s}
+@keyframes shredx-eq{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+.shredx-wrap[data-state="busy"] .shredx-machine{animation:shredx-buzz .07s linear infinite}
+@keyframes shredx-buzz{0%,100%{transform:translate(0,0)}25%{transform:translate(1px,-1px)}50%{transform:translate(-1px,1px)}75%{transform:translate(1px,1px)}}
+.shredx-wrap[data-state="done"] .shredx-machine{animation:shredx-pop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes shredx-pop{0%,100%{transform:scale(1)}40%{transform:scale(1.06)}}
+.shredx-check{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24}
+.shredx-wrap[data-state="done"] .shredx-check{animation:shredx-draw .45s .12s cubic-bezier(.6,0,.3,1) forwards}
+@keyframes shredx-draw{to{stroke-dashoffset:0}}
+.shredx-paper-zone{position:absolute;left:50%;bottom:100%;width:var(--sx-paper-w);height:150px;transform:translateX(-50%);clip-path:inset(-300px -300px 0 -300px);pointer-events:none;z-index:1}
+.shredx-paper{position:absolute;top:100%;left:0;transform:translateY(calc(var(--sx-paper-h) * -1 - 8px))}
+.shredx-sheet{width:var(--sx-paper-w);height:var(--sx-paper-h);background:var(--sx-paper);border-radius:3px 3px 0 0;box-shadow:0 0 0 1px rgba(15,28,54,.06),0 -2px 8px var(--sx-shadow-soft);overflow:hidden;color:var(--sx-ink);text-align:left;direction:ltr}
+.shredx-head{height:22px;display:flex;align-items:center;padding:0 7px;border-bottom:1px solid var(--sx-line)}
+.shredx-ext{font-size:7px;font-weight:800;color:#fff;background:var(--sx-accent);padding:1px 4px;border-radius:2px;letter-spacing:.8px}
+.shredx-name{font-size:7.5px;font-weight:700;margin:6px 7px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shredx-line{height:4px;margin:6px 7px;border-radius:2px;background:var(--sx-line)}
+.shredx-stamp{display:inline-block;margin:2px 0 2px 16px;padding:2px 5px;font-size:6.5px;font-weight:800;letter-spacing:.8px;color:var(--sx-accent);border:1.5px solid var(--sx-accent);border-radius:3px;transform:rotate(-10deg)}
+.shredx-strip-zone{position:absolute;left:50%;top:100%;width:var(--sx-paper-w);height:var(--sx-paper-h);transform:translateX(-50%);clip-path:inset(0 -400px -800px -400px);pointer-events:none;z-index:1}
+.shredx-strip{position:absolute;top:0;height:var(--sx-paper-h);overflow:hidden;transform:translateY(calc(var(--sx-paper-h) * -1));will-change:transform,opacity;box-shadow:0 0 0 .5px rgba(15,28,54,.08),0 3px 6px var(--sx-shadow-soft)}
+.shredx-strip .shredx-sheet{position:absolute;top:0;box-shadow:none;border-radius:0}
+.shredx-chad{position:absolute;top:2px;border-radius:1px;background:var(--sx-chad);pointer-events:none}
+@media (max-width:380px){.shredx-stage{--sx-btn-w:200px;height:320px}.shredx-wrap{top:124px}}
+@media (prefers-reduced-motion:reduce){.shredx-wrap[data-state="busy"] .shredx-machine,.shredx-wrap[data-state="done"] .shredx-machine{animation:none}}
 </style>
 </head>
 <body class="login-locked">
@@ -1876,7 +1932,141 @@ function confirmDialog(msg, onYes, title='تأكيد العملية', yesLabel='
   showModal(title, `<div class="alert ${kind}" style="margin:0"><span style="font-size:20px">⚠️</span><div>${esc(msg)}</div></div>`,
     `<button class="btn ${kind==='danger'?'red':'green'}" id="cfmYes">${esc(yesLabel)}</button>
      <button class="btn ghost" onclick="closeModal()">إلغاء</button>`);
-  $('#cfmYes').onclick = () => { closeModal(); onYes(); };
+  $('#cfmYes').onclick = () => {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!reduce && shredxEligible(msg)){ shredxRun(msg, () => { closeModal(); onYes(); }); return; }
+    closeModal(); onYes();
+  };
+}
+
+/* ---------------- SHREDDER DELETE (visual only) ---------------- */
+let shredxRunId = 0;
+const shredxCloseBase = closeModal;
+closeModal = function(){ shredxRunId++; shredxCloseBase(); };
+
+function shredxEligible(msg){
+  if(!msg || !/حذف/.test(String(msg))) return false;
+  return !/جميع|مسح|كل\s*شيء|إلغاء الفاتورة|نسخة/.test(String(msg));
+}
+function shredxLabel(msg){
+  const s = String(msg || '');
+  const q = s.match(/["«”]([^"»“]{1,40})["»”]/);
+  if(q && q[1].trim()) return q[1].trim();
+  const n = s.match(/(فاتورة|مرتجع|دفعة|حركة|صنف|عميل|مورد|مصروف)\s+[^\s،.]+/);
+  if(n) return n[0].slice(0,40);
+  return 'سجل';
+}
+function shredxRun(msg, done){
+  const bodyEl = $('#modalBody'), footEl = $('#modalFoot');
+  if(!bodyEl){ done(); return; }
+  const myId = ++shredxRunId;
+  const label = esc(shredxLabel(msg));
+  const STRIPS = 9, PW = 96, PH = 120, SHRED_TIME = 950, FALL = 420;
+  const rand = (a,b)=>Math.random()*(b-a)+a;
+  footEl.innerHTML = '';
+  bodyEl.innerHTML =
+    '<div class="shredx-stage">' +
+      '<div class="shredx-wrap" data-state="busy">' +
+        '<div class="shredx-paper-zone">' +
+          '<div class="shredx-paper shredx-sheet">' +
+            '<div class="shredx-head"><span class="shredx-ext">PDF</span></div>' +
+            '<div class="shredx-name">' + label + '</div>' +
+            '<div class="shredx-line" style="width:70%"></div>' +
+            '<div class="shredx-line" style="width:84%"></div>' +
+            '<div class="shredx-line" style="width:60%"></div>' +
+            '<div class="shredx-stamp">TOP SECRET</div>' +
+            '<div class="shredx-line" style="width:78%"></div>' +
+            '<div class="shredx-line" style="width:50%"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="shredx-machine">' +
+          '<span class="shredx-slot"></span><span class="shredx-led"></span>' +
+          '<span class="shredx-state shredx-s-busy"><span class="shredx-bars"><i></i><i></i><i></i></span><span>جارٍ التقطيع <b class="shredx-pct">0%</b></span></span>' +
+          '<span class="shredx-state shredx-s-done"><svg class="shredx-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>تم الحذف</span></span>' +
+          '<span class="shredx-teeth"></span>' +
+        '</div>' +
+        '<div class="shredx-strip-zone"></div>' +
+      '</div>' +
+    '</div>';
+  const titleEl = document.getElementById('modalTitle');
+  if(titleEl) titleEl.textContent = 'جارٍ الحذف';
+  const stage = bodyEl.querySelector('.shredx-stage');
+  const wrap = stage.querySelector('.shredx-wrap');
+  const paper = stage.querySelector('.shredx-paper');
+  const zone = stage.querySelector('.shredx-strip-zone');
+  const pctEl = stage.querySelector('.shredx-pct');
+
+  function buildStrips(){
+    const sw = PW / STRIPS;
+    zone.innerHTML = '';
+    return Array.from({length:STRIPS}, (_, i) => {
+      const strip = document.createElement('div');
+      strip.className = 'shredx-strip';
+      strip.style.left = (i * sw) + 'px';
+      strip.style.width = (sw - 1) + 'px';
+      const slice = paper.cloneNode(true);
+      slice.className = 'shredx-sheet';
+      slice.style.cssText = 'left:' + (-i * sw) + 'px';
+      strip.appendChild(slice);
+      zone.appendChild(strip);
+      return strip;
+    });
+  }
+  function spawnChad(){
+    const chad = document.createElement('div');
+    chad.className = 'shredx-chad';
+    chad.style.left = rand(4, PW - 4) + 'px';
+    chad.style.width = rand(2, 4) + 'px';
+    chad.style.height = rand(3, 6) + 'px';
+    zone.appendChild(chad);
+    const a = chad.animate(
+      [{transform:'translate(0,0) rotate(0deg)', opacity:1},
+       {transform:'translate(' + rand(-50,50) + 'px,' + rand(60,120) + 'px) rotate(' + rand(-360,360) + 'deg)', opacity:0}],
+      {duration: rand(500,800), easing:'cubic-bezier(.3,.1,.7,1)'});
+    a.onfinish = () => chad.remove();
+  }
+
+  (async function(){
+    try{
+      const startY = new DOMMatrix(getComputedStyle(paper).transform).m42;
+      paper.animate([{transform:'translateY(' + startY + 'px)'},{transform:'translateY(0)'}],
+        {duration: SHRED_TIME, easing:'linear', fill:'forwards'});
+      const strips = buildStrips();
+      const feeding = strips.map(s => s.animate(
+        [{transform:'translateY(' + (-PH) + 'px)'},{transform:'translateY(0)'}],
+        {duration: SHRED_TIME, easing:'linear', fill:'forwards'}).finished);
+
+      const t0 = performance.now();
+      requestAnimationFrame(function tick(now){
+        if(myId !== shredxRunId) return;
+        const p = Math.min(1, (now - t0) / SHRED_TIME);
+        pctEl.textContent = Math.round(p * 100) + '%';
+        if(p < 1) requestAnimationFrame(tick);
+      });
+      const chads = setInterval(() => {
+        if(myId !== shredxRunId) return;
+        spawnChad();
+        if(Math.random() > .5) spawnChad();
+      }, 60);
+
+      await Promise.all(feeding);
+      clearInterval(chads);
+      if(myId !== shredxRunId) return;
+      wrap.dataset.state = 'done';
+
+      const mid = (STRIPS - 1) / 2;
+      await Promise.all(strips.map((s, i) => s.animate(
+        [{transform:'translate(0,0) rotate(0deg)', opacity:1},
+         {transform:'translate(' + ((i-mid)*rand(3,8)) + 'px,' + rand(24,46) + 'px) rotate(' + ((i-mid)*rand(1,3)) + 'deg)', opacity:1, offset:.35},
+         {transform:'translate(' + ((i-mid)*rand(8,18)) + 'px,' + rand(90,140) + 'px) rotate(' + rand(-40,40) + 'deg)', opacity:0}],
+        {duration: rand(380,520), delay: rand(0,60), easing:'cubic-bezier(.45,0,.8,.6)', fill:'forwards'}).finished));
+      if(myId !== shredxRunId) return;
+      done();
+    }catch(err){
+      try{ console.error('shredx', err); }catch(e){}
+      if(myId === shredxRunId) done();
+    }
+  })();
 }
 
 /* ---------------- NAVIGATION ---------------- */
