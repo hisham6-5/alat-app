@@ -1724,6 +1724,56 @@ body.dark .shredx-stage{background:radial-gradient(120% 80% at 50% 0%,#1c2942 0%
   #loginScreen .gl-card{padding:16px 14px 14px;border-radius:24px}
 }
 </style>
+<style id="navglass-css">
+/* ===== Glassy Nav V3 — زجاج ضبابي + مستطيل سايل بيتبع الماوس (شكل فقط، بدون مكتبات) ===== */
+@supports ((-webkit-backdrop-filter:blur(2px)) or (backdrop-filter:blur(2px))){
+  body.nav-top #topnav{
+    background:linear-gradient(185deg,rgba(20,43,110,.76) 0%,rgba(15,34,87,.72) 48%,rgba(11,26,69,.78) 100%);
+    -webkit-backdrop-filter:blur(20px) saturate(185%);
+    backdrop-filter:blur(20px) saturate(185%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 14px 34px rgba(6,14,40,.22);
+  }
+  body.nav-top.sb-solid #topnav{background:color-mix(in srgb,var(--primary-d) 64%,transparent)}
+  body.nav-top.sb-dark #topnav{background:linear-gradient(185deg,rgba(13,23,48,.62),rgba(8,15,34,.64))}
+  body.nav-top.sb-light #topnav{background:rgba(255,255,255,.74)}
+  body.nav-top #navPill .np-body{
+    background:linear-gradient(270deg,rgba(255,255,255,.36),rgba(255,255,255,.17) 52%,rgba(255,255,255,.08));
+    -webkit-backdrop-filter:blur(16px) saturate(190%);
+    backdrop-filter:blur(16px) saturate(190%);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.30),inset 0 1px 0 rgba(255,255,255,.55),
+      0 8px 22px rgba(3,10,34,.34),0 0 30px rgba(130,170,255,.22);
+  }
+}
+#navPill .np-body::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(115deg,transparent 28%,rgba(255,255,255,.20) 45%,transparent 62%)}
+body.nav-top .nav-item .ico{transition:transform .24s cubic-bezier(.2,.8,.2,1),background .24s ease}
+body.nav-top .nav-item:hover .ico{background:rgba(255,255,255,.16);transform:translateY(-1px) scale(1.07)}
+body.nav-top .nav-item:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){
+  body.nav-top .nav-item .ico{transition:none}
+  body.nav-top .nav-item:hover .ico{transform:none}
+}
+</style>
+<style id="liquidcss">
+/* ===== حركة الريفيد التاني: شاشة دخول سايلة (Liquid login) — شكل فقط ===== */
+#loginScreen .gl-liquid{position:absolute;left:0;right:0;bottom:0;width:100%;height:64%;display:block;
+  pointer-events:none;-webkit-user-select:none;user-select:none}
+#loginScreen .gl-submit::after{content:'';position:absolute;left:-25%;right:-25%;bottom:-170%;height:160%;
+  border-radius:48% 52% 46% 54%/60% 58% 42% 40%;
+  background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(255,255,255,.34) 55%,rgba(255,255,255,.14));
+  opacity:0;pointer-events:none;transition:bottom .65s cubic-bezier(.3,.9,.2,1),opacity .45s ease;
+  animation:glLiqWobble 6s ease-in-out infinite}
+#loginScreen .gl-submit:hover::after,#loginScreen .gl-submit:focus-visible::after{opacity:.88;bottom:-100%}
+#loginScreen .gl-submit:active::after{opacity:1;bottom:-86%}
+#loginScreen .gl-submit .gl-lbl,#loginScreen .gl-submit .gl-load{position:relative;z-index:1}
+@keyframes glLiqWobble{
+  0%,100%{border-radius:48% 52% 46% 54%/60% 58% 42% 40%;transform:rotate(0deg)}
+  50%{border-radius:54% 46% 52% 48%/42% 40% 60% 58%;transform:rotate(-4deg)}
+}
+@media (prefers-reduced-motion:reduce){
+  #loginScreen .gl-submit::after{animation:none}
+}
+</style>
 </head>
 <body class="login-locked">
 
@@ -1734,6 +1784,7 @@ body.dark .shredx-stage{background:radial-gradient(120% 80% at 50% 0%,#1c2942 0%
     <span class="gl-blob gl-b2"></span>
     <span class="gl-blob gl-b3"></span>
     <span class="gl-sun"></span>
+    <canvas class="gl-liquid" id="glLiquid" aria-hidden="true"></canvas>
     <span class="gl-vignette"></span>
     <span class="gl-grain"></span>
   </div>
@@ -10352,7 +10403,7 @@ var main=document.querySelector('.main');
 var content=document.getElementById('content');
 if(!nav||!main||!content||document.getElementById('topnav')) return;
 
-var topnav=null,pill=null,cur=null,raf=0,reduce=false;
+var topnav=null,pill=null,cur=null,raf=0,reduce=false,hov=null;
 try{ reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
 
 function build(){
@@ -10379,7 +10430,7 @@ function ensurePill(){
 }
 
 function target(){
-  var a=nav.querySelector('.nav-item.active');
+  var a=(hov&&hov.isConnected&&hov.classList&&hov.classList.contains('nav-item'))?hov:nav.querySelector('.nav-item.active');
   if(!a) return null;
   var l=a.offsetLeft,t=a.offsetTop;
   return {l:l,t:t,r:l+a.offsetWidth,b:t+a.offsetHeight};
@@ -10480,6 +10531,21 @@ function start(){
     else if(act){ animate(); scrollActive(true); }
   });
   mo.observe(nav,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+  /* الحركة السايلة بقت تتبع الماوس: المستطيل الزجاجي يمشي للعنصر اللي عليه المؤشر، ولما يخرج يرجع للصفحة الحالية */
+  function itemOf(el){ return (el&&el.closest)?el.closest('.nav-item'):null; }
+  nav.addEventListener('pointerover',function(e){
+    var it=itemOf(e.target);
+    if(!it||!nav.contains(it)||it===hov) return;
+    hov=it; animate();
+  },{passive:true});
+  nav.addEventListener('pointerout',function(e){
+    if(!hov) return;
+    var to=itemOf(e.relatedTarget);
+    if(to) return;
+    hov=null; animate();
+  },{passive:true});
+  nav.addEventListener('pointercancel',function(){ if(hov){ hov=null; animate(); } },{passive:true});
+  window.addEventListener('blur',function(){ if(hov){ hov=null; animate(); } },{passive:true});
   window.addEventListener('resize',function(){ syncOffset(); snap(); },{passive:true});
   if(window.ResizeObserver){ new ResizeObserver(function(){ syncOffset(); snap(); }).observe(nav); }
   if(document.fonts&&document.fonts.ready){ document.fonts.ready.then(function(){ snap(); scrollActive(false); }); }
@@ -10487,6 +10553,99 @@ function start(){
   setTimeout(function(){ syncOffset(); snap(); },1500);
 }
 if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',start); } else { start(); }
+})();
+</script>
+<script id="liquid-js">
+/* ===== موج سايل ورا كارت الدخول (شكل فقط — من غير أي مكتبة) ===== */
+(function(){
+'use strict';
+var cv=document.getElementById('glLiquid');
+var screen=document.getElementById('loginScreen');
+if(!cv||!screen||!cv.getContext) return;
+var ctx=cv.getContext('2d');
+var W=0,H=0,dpr=1,raf=0,last=0,visible=true;
+var reduce=false;
+try{ reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+
+var LAYERS=[
+  {h:0.46,amp:11,f1:0.0105,f2:0.0225,f3:0.039,s1:0.55,s2:0.32,s3:0.78,c1:'rgba(254,181,1,.14)',c2:'rgba(254,181,1,.02)',edge:'rgba(255,226,150,.16)'},
+  {h:0.63,amp:15,f1:0.0085,f2:0.0190,f3:0.033,s1:-0.44,s2:0.28,s3:-0.66,c1:'rgba(254,181,1,.22)',c2:'rgba(240,168,0,.05)',edge:'rgba(255,226,150,.22)'},
+  {h:0.81,amp:19,f1:0.0068,f2:0.0160,f3:0.028,s1:0.36,s2:-0.24,s3:0.52,c1:'rgba(255,214,110,.28)',c2:'rgba(254,181,1,.08)',edge:'rgba(255,236,180,.30)'}
+];
+
+function size(){
+  var r=screen.getBoundingClientRect();
+  var w=Math.max(1,Math.round(r.width)), h=Math.max(1,Math.round(r.height*0.64));
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+  cv.style.height=(r.height*0.64)+'px';
+  W=w; H=h;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+
+function yAt(x,t,L){
+  return Math.sin(x*L.f1 + t*L.s1)*L.amp
+       + Math.sin(x*L.f2 - t*L.s2)*L.amp*0.55
+       + Math.sin(x*L.f3 + t*L.s3)*L.amp*0.30;
+}
+
+function draw(t){
+  if(!W||!H) return;
+  ctx.clearRect(0,0,W,H);
+  for(var i=0;i<LAYERS.length;i++){
+    var L=LAYERS[i], base=H*L.h, step=Math.max(6,Math.round(W/90));
+    ctx.beginPath();
+    ctx.moveTo(0,H);
+    var x=0;
+    for(;x<=W;x+=step){ ctx.lineTo(x, base+yAt(x,t,L)); }
+    ctx.lineTo(W, base+yAt(W,t,L));
+    ctx.lineTo(W,H);
+    ctx.closePath();
+    var g=ctx.createLinearGradient(0,base-L.amp*3,0,H);
+    g.addColorStop(0,L.c1); g.addColorStop(1,L.c2);
+    ctx.fillStyle=g;
+    ctx.fill();
+    /* خط اللمعة على قمة الموجة */
+    ctx.beginPath();
+    ctx.moveTo(0, base+yAt(0,t,L));
+    for(x=step;x<=W;x+=step){ ctx.lineTo(x, base+yAt(x,t,L)); }
+    ctx.lineWidth=1.2; ctx.strokeStyle=L.edge; ctx.stroke();
+  }
+}
+
+var tick=0;
+function isShown(){
+  var st=window.getComputedStyle(screen);
+  if(st.display==='none'||st.visibility==='hidden'||st.opacity==='0') return false;
+  return screen.getBoundingClientRect().height>1;
+}
+
+function loop(ts){
+  raf=0;
+  if(document.hidden) return;
+  if((tick++%15)===0){ visible=isShown(); }
+  if(!visible){ raf=requestAnimationFrame(loop); return; }
+  if(!last) last=ts;
+  if(ts-last>=33){ last=ts; draw(ts/1000); }
+  raf=requestAnimationFrame(loop);
+}
+
+function start(){
+  size();
+  if(reduce){ draw(0); return; }
+  visible=isShown();
+  if(raf) cancelAnimationFrame(raf);
+  raf=requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize',function(){ size(); if(reduce) draw(0); },{passive:true});
+window.addEventListener('orientationchange',function(){ setTimeout(function(){ size(); if(reduce) draw(0); },250); },{passive:true});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden){ if(raf){ cancelAnimationFrame(raf); raf=0; } }
+  else if(!reduce && !raf){ last=0; raf=requestAnimationFrame(loop); }
+});
+if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',start); } else { start(); }
+setTimeout(start,400);
 })();
 </script>
 </body>
