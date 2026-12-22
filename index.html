@@ -2093,6 +2093,64 @@ function inRange(ds, from, to){ if(from && ds < from) return false; if(to && ds 
 function dateOnly(s){ return (s||'').slice(0,10); }
 function arDate(ds){ if(!ds) return ''; const [y,m,d]=ds.split('-'); return digitsOut(`${d}/${m}/${y}`); }
 
+/* اسم مختصر للعرض: أول اسم + اسم العيلة — والاسم الكامل يظهر عند المرور (title) */
+const NAME_ORG = /(مؤسسة|شركة|محل|ورشة|مصنع|معرض|مخزن|مستودع|تجارة|للتجارة|للتوريدات|للمقاولات|للمعدات|لقطع|جروب|مجموعة|مركز|أبناء|إخوان|اخوان|للخدمات|بمب)/;
+const NAME_KEN = ['عبد','ابو','أبو','ام','أم','نور','ابن','بنت'];
+function shortName(full){
+  const s = String(full == null ? '' : full).trim().replace(/\s+/g, ' ');
+  if(!s) return '';
+  if(NAME_ORG.test(s)) return s;              // اسم شركة/مؤسسة: يظهر كامل ويلتف جوه الكارت
+  const w = s.split(' ');
+  if(w.length <= 2) return s;
+  const head = NAME_KEN.includes(w[0]) ? w[0] + ' ' + w[1] : w[0];
+  const out = head + ' ' + w[w.length - 1];
+  return out === s ? s : out;
+}
+/* رقم مختصر للكروت: من غير هللات، وبالمليون/الألف للأرقام الكبيرة */
+function fmtCompact(v){
+  const n = num(v), a = Math.abs(n);
+  const cut = (x, dp) => { const r = Math.round(x * Math.pow(10, dp)) / Math.pow(10, dp); return String(r).replace(/\.?0+$/, ''); };
+  let s;
+  if(a >= 1e9) s = cut(n / 1e9, 2) + ' مليار';
+  else if(a >= 1e6) s = cut(n / 1e6, 2) + ' مليون';
+  else if(a >= 1e5) s = cut(n / 1e3, 1) + ' ألف';
+  else s = Math.round(n).toLocaleString('en-US');
+  return digitsOut(s);
+}
+function moneyShort(v){ return fmtCompact(v) + ' ' + CUR; }
+/* تاريخ بالشهر بالاسم: 8 ديسمبر — والسنة تظهر لو مش السنة الحالية */
+const AR_MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function arDateLong(ds){
+  if(!ds) return '';
+  const p = dateOnly(ds).split('-'), y = +p[0], m = +p[1], d = +p[2];
+  if(!y || !m || !d) return arDate(ds);
+  return digitsOut(`${d} ${AR_MONTHS[m-1] || m}` + (y === new Date().getFullYear() ? '' : ` ${y}`));
+}
+/* شارة مقارنة: أحمر للخبر السيء وأخضر للزين — والمرتجعات لو نزلت خبر زين
+   حالات الحدود: الاتنين صفر = مفيش شارة، مفيش رقم سابق = «جديد» من غير نسبة، مفيش قسمة على صفر */
+function deltaBadge(cur, prev, goodWhen, basis){
+  cur = num(cur); prev = num(prev);
+  const eps = 0.005;
+  let txt, cls;
+  if(Math.abs(prev) < eps && Math.abs(cur) < eps) return '';
+  if(Math.abs(prev) < eps){
+    txt = 'جديد'; cls = 'gray';
+  } else {
+    const p = (cur - prev) / Math.abs(prev) * 100;
+    if(!isFinite(p)) return '';
+    if(Math.abs(p) < 0.5){
+      txt = 'ثابت'; cls = 'gray';
+    } else {
+      const up = p > 0;
+      const good = goodWhen === 'down' ? !up : up;
+      const v = Math.abs(p) >= 100 ? Math.round(Math.abs(p)) : Math.round(Math.abs(p) * 10) / 10;
+      txt = (up ? 'زاد ' : 'نزل ') + `<bdi dir="ltr">${digitsOut(String(v))}%</bdi>`;
+      cls = good ? 'g' : 'r';
+    }
+  }
+  return `<div class="delta"><span class="badge ${cls}">${txt}</span><span class="dl">${basis || ''}</span></div>`;
+}
+
 /* صلاحية مدى الحياة — لا يوجد توقيت انتهاء أو مسح تلقائي للبيانات */
 
 /* ---------------- DATABASE ---------------- */
@@ -2141,7 +2199,7 @@ function deepMerge(a, b){
   Object.keys(b || {}).forEach(k => { if(k === '__proto__' || k === 'constructor' || k === 'prototype') return; if(isObj(a[k]) && isObj(b[k])) deepMerge(a[k], b[k]); else a[k] = b[k]; });
   return a;
 }
-const DB_ARRAYS = ['products','customers','suppliers','sales','purchases','salesReturns','purchaseReturns','expenses','payments','treasury','quotes','partners','partnerTx','distributions','audit','stocktakes','wallets','shelves','held'];
+const DB_ARRAYS = ['products','customers','suppliers','sales','purchases','salesReturns','purchaseReturns','expenses','payments','treasury','quotes','partners','partnerTx','distributions','audit','stocktakes','wallets','shelves','held','models'];
 /* أمان: تعقيم البيانات المحمّلة/المستورَدة — المعرّفات والتواريخ والأرقام لا تحتوي إلا على أحرف آمنة */
 const SAN_NUM = new Set(['amount','paid','due','net','price','cost','costPrice','salePrice','wholesalePrice','discount','opening','openingBalance','balance','total','subtotal','fee','refund','lineTotal','profit','qty','minQty','maxQty','pct','percent','share','days','stock','book','need','rate','count','quantity']);
 function sanitizeData(o, depth){
@@ -2465,7 +2523,7 @@ let saleDraft = null, purchaseDraft = null;
 const PAGE_TITLES = {
   dashboard:'لوحة التحكم', sales:'المبيعات', quotes:'عروض الأسعار', purchases:'المشتريات',
   'sales-returns':'مرتجع البيع', 'purchase-returns':'مرتجع الشراء',
-  products:'المنتجات والمخزون', customers:'العملاء', suppliers:'الموردون',
+  products:'المنتجات والمخزون', models:'موديلات المعدات', product:'صنف', customers:'العملاء', suppliers:'الموردون',
   expenses:'المصروفات', partners:'الشركاء ورأس المال', treasury:'الخزنة والحسابات', wallets:'المحافظ', shelves:'الرفوف', reorder:'اقتراح إعادة الطلب', accounting:'المحاسبة', reports:'التقارير', guide:'دليل البرنامج', settings:'الإعدادات'
 };
 
@@ -2499,6 +2557,8 @@ function render(){
     case 'sales-returns': c.innerHTML = renderSalesReturns(); break;
     case 'purchase-returns': c.innerHTML = renderPurchaseReturns(); break;
     case 'products': c.innerHTML = renderProducts(); break;
+    case 'models': c.innerHTML = renderModels(); break;
+    case 'product': c.innerHTML = renderProductPage(); break;
     case 'customers': c.innerHTML = renderCustomers(); break;
     case 'suppliers': c.innerHTML = renderSuppliers(); break;
     case 'expenses': c.innerHTML = renderExpenses(); break;
@@ -2692,35 +2752,48 @@ function dashCardDefs(){
   const profitToday = db.sales.filter(s=>dateOnly(s.date)===today).reduce((a,s)=>a+saleProfit(s),0)
     - db.salesReturns.filter(r=>dateOnly(r.date)===today).reduce((a,r)=>a+num(r.profit||0),0);
   const PT = db.partners.length ? partnersTotals() : null;
+  /* مقارنات الشارات: مبيعات اليوم مع أمس، والشهر مع نفس المدة من الشهر السابق */
+  const yest = addDays(today, -1);
+  const salesYest = db.sales.filter(s=>dateOnly(s.date)===yest).reduce((a,s)=>a+saleNet(s),0);
+  const dn = new Date();
+  const prevEnd = new Date(dn.getFullYear(), dn.getMonth(), 0);
+  const pY = prevEnd.getFullYear(), pM = pad(prevEnd.getMonth()+1,2);
+  const prevFrom = `${pY}-${pM}-01`, prevTo = `${pY}-${pM}-${pad(Math.min(dn.getDate(), prevEnd.getDate()),2)}`;
+  const prevSales = db.sales.filter(s=>inRange(dateOnly(s.date), prevFrom, prevTo)).reduce((a,s)=>a+saleNet(s),0);
+  const prevReturns = db.salesReturns.filter(r=>inRange(dateOnly(r.date), prevFrom, prevTo)).reduce((a,r)=>a+num(r.total),0);
+  const curReturns = db.salesReturns.filter(r=>inRange(dateOnly(r.date), monthStart(), today)).reduce((a,r)=>a+num(r.total),0);
+  /* [الاسم، القيمة المختصرة، لون البطاقة، onclick، شارة المقارنة، القيمة الكاملة في title] */
+  const MC = (label, v, cls, on, badge) => [label, moneyShort(v), cls, on || '', badge || '', money(v)];
+  const NC = (label, v, cls, on) => [label, fmtInt(v), cls, on || ''];
   const D = {
-    receivables:['المديونية المستحقة لنا', money(recv), 'o', "showCustomerDebts()"],
-    payables:['المستحق للموردين', money(pay), 'r', "showSupplierDebts()"],
-    salesToday:['إجمالي مبيعات اليوم', money(t.salesToday), 'a'],
-    purchToday:['إجمالي مشتريات اليوم', money(t.purchToday), 'o'],
-    salesMonth:['مبيعات الشهر', money(t.salesMonth), 'g'],
-    purchMonth:['مشتريات الشهر', money(t.purchMonth), 'r'],
-    grossProfit:['إجمالي الأرباح (مجمل)', money(t.grossProfit), 'p'],
-    expenses:['إجمالي المصروفات', money(t.expenses), 'r'],
-    netProfit:['صافي الربح', money(t.netProfit), t.netProfit>=0?'g':'r'],
-    stockValue:['قيمة المخزون الحالية', money(t.stockValue), 'a'],
-    productCount:['عدد المنتجات', fmtInt(t.productCount), 'p'],
-    invoiceCount:['عدد الفواتير', fmtInt(t.invoiceCount), ''],
-    salesCount:['فواتير البيع', fmtInt(t.salesCount), 'g'],
-    purchCount:['فواتير الشراء', fmtInt(t.purchCount), 'o'],
-    srTotal:['مرتجعات البيع', money(t.srTotal), 'r'],
-    prTotal:['مرتجعات الشراء', money(t.prTotal), 'r'],
-    treasury:['رصيد الخزنة الحالي', money(bal), bal>=0?'g':'r'],
-    quotes:['عروض أسعار سارية', fmtInt(openQuotes), 'a'],
-    profitToday:['ربح اليوم (مجمل)', money(profitToday), 'p'],
-    stockSale:['قيمة المخزون بسعر البيع', money(db.products.reduce((a,p)=>a+num(p.qty)*num(p.salePrice),0)), 'a'],
-    lowCount:['أصناف تحت الحد الأدنى', fmtInt(t.lowStock.length), 'o'],
-    outCount:['أصناف نفدت', fmtInt(db.products.filter(p=>num(p.qty)<=0).length), 'r'],
-    customersCount:['عدد العملاء', fmtInt(db.customers.length), 'p'],
-    suppliersCount:['عدد الموردين', fmtInt(db.suppliers.length), 'p']
+    receivables: MC('المديونية المستحقة لنا', recv, 'o', "showCustomerDebts()"),
+    payables: MC('المستحق للموردين', pay, 'r', "showSupplierDebts()"),
+    salesToday: MC('إجمالي مبيعات اليوم', t.salesToday, 'a', '', deltaBadge(t.salesToday, salesYest, 'up', 'عن أمس')),
+    purchToday: MC('إجمالي مشتريات اليوم', t.purchToday, 'o'),
+    salesMonth: MC('مبيعات الشهر', t.salesMonth, 'g', '', deltaBadge(t.salesMonth, prevSales, 'up', 'عن الشهر السابق')),
+    purchMonth: MC('مشتريات الشهر', t.purchMonth, 'r'),
+    grossProfit: MC('إجمالي الأرباح (مجمل)', t.grossProfit, 'p'),
+    expenses: MC('إجمالي المصروفات', t.expenses, 'r'),
+    netProfit: MC('صافي الربح', t.netProfit, t.netProfit>=0?'g':'r'),
+    stockValue: MC('قيمة المخزون الحالية', t.stockValue, 'a'),
+    productCount: NC('عدد المنتجات', t.productCount, 'p'),
+    invoiceCount: NC('عدد الفواتير', t.invoiceCount, ''),
+    salesCount: NC('فواتير البيع', t.salesCount, 'g'),
+    purchCount: NC('فواتير الشراء', t.purchCount, 'o'),
+    srTotal: MC('مرتجعات البيع', t.srTotal, 'r', '', deltaBadge(curReturns, prevReturns, 'down', 'مرتجعات الشهر')),
+    prTotal: MC('مرتجعات الشراء', t.prTotal, 'r'),
+    treasury: MC('رصيد الخزنة الحالي', bal, bal>=0?'g':'r'),
+    quotes: NC('عروض أسعار سارية', openQuotes, 'a'),
+    profitToday: MC('ربح اليوم (مجمل)', profitToday, 'p'),
+    stockSale: MC('قيمة المخزون بسعر البيع', db.products.reduce((a,p)=>a+num(p.qty)*num(p.salePrice),0), 'a'),
+    lowCount: NC('أصناف تحت الحد الأدنى', t.lowStock.length, 'o'),
+    outCount: NC('أصناف نفدت', db.products.filter(p=>num(p.qty)<=0).length, 'r'),
+    customersCount: NC('عدد العملاء', db.customers.length, 'p'),
+    suppliersCount: NC('عدد الموردين', db.suppliers.length, 'p')
   };
   if(PT){
-    D.partnersCapital = ['رأس مال الشركاء', money(PT.capital), 'a'];
-    D.undistributed = ['أرباح غير موزعة', money(PT.undistributed), PT.undistributed>=0?'g':'r'];
+    D.partnersCapital = MC('رأس مال الشركاء', PT.capital, 'a');
+    D.undistributed = MC('أرباح غير موزعة', PT.undistributed, PT.undistributed>=0?'g':'r');
   }
   return D;
 }
@@ -2728,9 +2801,35 @@ function dashOrderList(){
   const saved = (db.settings.dash.order || []).filter(id => DASH_ORDER.includes(id));
   return saved.concat(DASH_ORDER.filter(id => !saved.includes(id)));
 }
+function dashIsNew(){
+  return !db.products.length && !db.sales.length && !db.purchases.length && !db.customers.length
+    && !db.suppliers.length && !db.expenses.length && !db.quotes.length && !db.salesReturns.length;
+}
+function dashWelcomeHTML(){
+  const step = (n, ico, title, hint, btn) => `<div class="wstep">
+      <div class="wstep-h"><span class="wnum">${n}</span><b>${ico} ${title}</b></div>
+      <span class="hint">${hint}</span>${btn}</div>`;
+  return `
+  <div class="page-head">
+    <div><h2>📊 لوحة التحكم</h2><span class="sub">أول خطوة بس، وباقي اللوحة هتتملى لوحدها</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn outline" onclick="openDashCustomize()">⚙️ تخصيص اللوحة</button></div>
+  </div>
+  <div class="card wcard">
+    <div class="wico">👋</div>
+    <h3>أهلاً بيك في ألاتكو</h3>
+    <p class="hint" style="max-width:640px;margin:6px auto 0">لسه مفيش بيانات في البرنامج، فمفيش أرقام تتعرض. ابدأ بالخطوات دي واللوحة هتبدأ تحكي حكاية المحل لوحدها:</p>
+    <div class="wsteps">
+      ${step(1, '📦', 'ضيف أول صنف', 'الاسم وسعر الشراء وسعر البيع والكمية — دي البداية', `<button class="btn green" onclick="productForm()">＋ ضيف صنف</button>`)}
+      ${step(2, '🧾', 'اعمل أول فاتورة بيع', 'اختار العميل والأصناف، والبرنامج هيخصم من المخزون ويحسب الربح', `<button class="btn outline" onclick="newSale()">＋ فاتورة بيع</button>`)}
+      ${step(3, '⚙️', 'اسم المحل واللوجو', 'يظهروا على الفواتير المطبوعة وعلى البرنامج', `<button class="btn outline" onclick="go('settings')">⚙️ الإعدادات</button>`)}
+    </div>
+    <div class="hint" style="margin-top:16px">معاك نسخة احتياطية قديمة من البرنامج؟ استرجعها من <b>الإعدادات ← النسخ الاحتياطي</b> وهتلاقي كل بياناتك رجعت.</div>
+  </div>`;
+}
 function renderDashboard(){
   const t = totals();
   const Dc = db.settings.dash, R = db.settings.rules;
+  if(dashIsNew()) return dashWelcomeHTML();
   const defs = dashCardDefs();
   const cards = dashOrderList().filter(id => defs[id] && !(Dc.hidden||[]).includes(id)).map(id => defs[id]);
 
@@ -2756,7 +2855,13 @@ function renderDashboard(){
   const welcome = (db.settings.login.welcome || '').trim();
 
   const cardsHTML = `<div class="stats-grid">
-    ${cards.map(c=>`<div class="stat ${c[2]}" ${c[3]?`role="button" tabindex="0" style="cursor:pointer" onclick="${c[3]}"`:''}><div class="lbl">${c[0]}</div><div class="val ${c[2]==='g'&&/ربح|رصيد|أرباح/.test(c[0])?'pos':c[2]==='r'&&/ربح|رصيد|أرباح/.test(c[0])?'neg':''}">${c[1]}</div></div>`).join('') || '<div class="empty" style="grid-column:1/-1">كل بطاقات الملخص مخفية — يمكنك إظهارها من الإعدادات ← الواجهة الرئيسية</div>'}
+    ${cards.map(c=>{
+      const plain = String(c[1]).replace(/<[^>]*>/g,'');
+      const sz = plain.length > 15 ? ' xlong' : plain.length > 11 ? ' long' : '';
+      const tone = c[2]==='g'&&/ربح|رصيد|أرباح/.test(c[0]) ? ' pos' : c[2]==='r'&&/ربح|رصيد|أرباح/.test(c[0]) ? ' neg' : '';
+      const tip = c[5] ? ` title="${esc(c[5])}"` : '';
+      return `<div class="stat ${c[2]}" ${c[3]?`role="button" tabindex="0" style="cursor:pointer" onclick="${c[3]}"`:''}><div class="lbl">${c[0]}</div><div class="val${sz}${tone}"${tip}>${c[1]}</div>${c[4]||''}</div>`;
+    }).join('') || '<div class="empty" style="grid-column:1/-1">كل بطاقات الملخص مخفية — يمكنك إظهارها من الإعدادات ← الواجهة الرئيسية</div>'}
   </div>`;
   const chartHTML = `<div class="card">
     <h3>📈 حركة المبيعات والمشتريات والأرباح (آخر 6 أشهر)</h3>
@@ -2770,21 +2875,25 @@ function renderDashboard(){
   const recentHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
     <div class="card" style="margin:0">
       <h3>🧾 آخر فواتير البيع</h3>
-      ${db.sales.slice(-5).reverse().map(s=>`
-        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
-          <div><b>${esc(s.number)}</b> — ${esc(s.customerName||'عميل نقدي')}<br>
-          <span style="color:var(--muted);font-size:11.5px">${arDate(dateOnly(s.date))}</span></div>
-          <div style="font-weight:700;color:var(--success)">${fmt(saleNet(s))} ${CUR}</div>
-        </div>`).join('') || '<div class="empty">لا توجد فواتير بيع</div>'}
+      ${db.sales.slice(-5).reverse().map(s=>{
+        const nm = s.customerName || 'عميل نقدي';
+        return `
+        <div class="rrow">
+          <div class="rname"><b>${esc(s.number)}</b> — <span title="${esc(nm)}">${esc(shortName(nm))}</span><br>
+          <span style="color:var(--muted);font-size:11.5px">${arDateLong(dateOnly(s.date))}</span></div>
+          <div class="ramt" style="color:var(--success)" title="${esc(money(saleNet(s)))}">${fmtCompact(saleNet(s))} ${CUR}</div>
+        </div>`;}).join('') || '<div class="empty">لا توجد فواتير بيع</div>'}
     </div>
     <div class="card" style="margin:0">
       <h3>📥 آخر فواتير الشراء</h3>
-      ${db.purchases.slice(-5).reverse().map(p=>`
-        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
-          <div><b>${esc(p.number)}</b> — ${esc(p.supplierName||'مورد')}<br>
-          <span style="color:var(--muted);font-size:11.5px">${arDate(dateOnly(p.date))}</span></div>
-          <div style="font-weight:700;color:var(--warn)">${fmt(purchaseNet(p))} ${CUR}</div>
-        </div>`).join('') || '<div class="empty">لا توجد فواتير شراء</div>'}
+      ${db.purchases.slice(-5).reverse().map(p=>{
+        const nm = p.supplierName || 'مورد';
+        return `
+        <div class="rrow">
+          <div class="rname"><b>${esc(p.number)}</b> — <span title="${esc(nm)}">${esc(shortName(nm))}</span><br>
+          <span style="color:var(--muted);font-size:11.5px">${arDateLong(dateOnly(p.date))}</span></div>
+          <div class="ramt" style="color:var(--warn)" title="${esc(money(purchaseNet(p)))}">${fmtCompact(purchaseNet(p))} ${CUR}</div>
+        </div>`;}).join('') || '<div class="empty">لا توجد فواتير شراء</div>'}
     </div>
   </div>`;
   const SEC = {cards:cardsHTML, chart:chartHTML, recent:recentHTML};
@@ -2923,6 +3032,7 @@ function renderProducts(){
   if(state.prodBrand) list = list.filter(p => p.brand === state.prodBrand);
   if(state.prodQuality) list = list.filter(p => p.quality === state.prodQuality);
   if(state.prodShelf) list = list.filter(p => state.prodShelf === '__none' ? !String(p.location||'').trim() : String(p.location||'').trim() === state.prodShelf);
+  if(state.prodModel) list = list.filter(p => productsWithModel(p, state.prodModel));
 
   const low = db.products.filter(p => num(p.qty) <= num(p.minQty));
   const out = db.products.filter(p => num(p.qty) <= 0);
@@ -2959,6 +3069,7 @@ function renderProducts(){
       <select class="search-box" style="flex:0 0 150px" onchange="state.prodBrand=this.value;render()"><option value="">كل الماركات</option>${[...new Set(db.products.map(p=>p.brand).filter(Boolean))].sort().map(b=>`<option ${state.prodBrand===b?'selected':''}>${esc(b)}</option>`).join('')}</select>
       <select class="search-box" style="flex:0 0 150px" onchange="state.prodQuality=this.value;render()"><option value="">كل الأنواع</option>${qualityList().map(b=>`<option ${state.prodQuality===b?'selected':''}>${esc(b)}</option>`).join('')}</select>
       <select class="search-box" style="flex:0 0 150px" onchange="state.prodShelf=this.value;render()"><option value="">كل الرفوف</option><option value="__none" ${state.prodShelf==='__none'?'selected':''}>بدون رف</option>${db.shelves.slice().sort(shelfCmp).map(x=>`<option ${state.prodShelf===x.name?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+      ${db.models.length ? `<select class="search-box" style="flex:0 0 175px" onchange="state.prodModel=this.value;render()"><option value="">كل الموديلات</option>${modelsSorted().map(m=>`<option value="${m.id}" ${state.prodModel===m.id?'selected':''}>${esc(modelLabel(m))}</option>`).join('')}</select>` : ''}
       <button class="btn ghost sm" onclick="exportProductsCSV(true)" title="قالب للاستيراد">قالب CSV</button>
     </div>
     <div class="table-wrap">
@@ -2975,7 +3086,7 @@ function renderProducts(){
           return `<tr class="${isLow?'low':''}">
             <td><b>${esc(p.code)}</b></td>
             <td style="color:var(--muted);font-size:12px">${esc(p.barcode||'-')}</td>
-            <td><div style="display:flex;gap:10px;align-items:center"><span class="pthumb" ${p.hasImg?`onclick="pimgView('${p.id}')" title="عرض الصورة"`:''}>${p.hasImg?`<img data-pid="${p.id}" alt="">`:'📦'}</span><div><b>${esc(p.name)}</b>${(p.partNo||p.brand||p.quality||p.location)?`<br><span style="font-size:11px;color:var(--muted)">${[p.partNo?'رقم: '+esc(p.partNo):'',p.brand?esc(p.brand):'',p.quality?esc(p.quality):'',p.location?'📍'+esc(p.location):''].filter(Boolean).join(' • ')}</span>`:''}${p.notes?`<br><span style="font-size:11px;color:var(--muted)">${esc(p.notes)}</span>`:''}</div></div></td>
+            <td><div style="display:flex;gap:10px;align-items:center"><span class="pthumb" ${p.hasImg?`onclick="pimgView('${p.id}')" title="عرض الصورة"`:''}>${p.hasImg?`<img data-pid="${p.id}" alt="">`:'📦'}</span><div><b style="cursor:pointer" onclick="openProduct('${p.id}')">${esc(p.name)}</b>${(p.partNo||p.brand||p.quality||p.location||productModelLabels(p).length)?`<br><span style="font-size:11px;color:var(--muted)">${[p.partNo?'رقم: '+esc(p.partNo):'',p.brand?esc(p.brand):'',p.quality?esc(p.quality):'',p.location?'📍'+esc(p.location):'',productModelLabels(p).length?'🚜 '+productModelLabels(p).map(esc).join(' / '):''].filter(Boolean).join(' • ')}</span>`:''}${p.notes?`<br><span style="font-size:11px;color:var(--muted)">${esc(p.notes)}</span>`:''}</div></div></td>
             <td>${esc(p.category||'-')}</td>
             <td>${esc(p.unit||'-')}</td>
             <td>${fmt(p.costPrice)}</td>
@@ -3003,6 +3114,8 @@ function productForm(id){
   const p = id ? db.products.find(x=>x.id===id) : null;
   const d = p || {code:'', barcode:'', name:'', category:'', unit:db.settings.rules.defaultUnit||'قطعة', costPrice:0, salePrice:0, qty:0, minQty:num(db.settings.rules.defaultMin), notes:''};
   const autoCode = p ? d.code : nextProductCode();
+  mpInit(p);
+  PS_ROWS = partSuppliers(p).map(s => ({name:s.name || '', phone:s.phone || '', price:num(s.price) || ''}));
 
   showModal(p ? 'تعديل صنف' : 'إضافة صنف جديد', `
     <div class="form-grid">
@@ -3019,8 +3132,20 @@ function productForm(id){
       <div class="field"><label>الرقم الأصلي للقطعة (OEM)</label><input id="f_partno" value="${esc(d.partNo||'')}"></div>
       <div class="field"><label>النوع / الجودة</label><select id="f_quality"><option value="">—</option>${qualityList().map(q=>`<option ${d.quality===q?'selected':''}>${esc(q)}</option>`).join('')}</select></div>
       <div class="field"><label>الرف / مكان التخزين</label><input id="f_loc" value="${esc(d.location||'')}" list="shelfList" placeholder="اختر رفًا أو اكتب جديدًا"><datalist id="shelfList">${db.shelves.slice().sort(shelfCmp).map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist></div>
-      <div class="field full"><label>أرقام بديلة (افصل بينها بفاصلة)</label><input id="f_alt" value="${esc(d.altNos||'')}" placeholder="مثال: 6I-2499, 7G-1234"></div>
-      <div class="field full"><label>يناسب المعدات / الموديلات</label><input id="f_models" value="${esc(d.models||'')}" placeholder="مثال: CAT 320D, Komatsu PC200"></div>
+      <div class="field full"><label>أرقام بديلة (افصل بينها بفاصلة)</label><input id="f_alt" value="${esc(d.altNos||'')}" placeholder="مثال: 6I-2499, 7G-1234"><div class="hint" style="margin-top:4px">الرقم الأصلي فوق، والبدائل هنا — البحث بيشتغل بأي رقم منهم.</div></div>
+      <div class="field full"><label>موديلات المعدات اللي القطعة تركب عليها (تقدر تختار أكتر من موديل)</label>
+        <div id="f_models_pick" class="mpick">${modelPickerHTML()}</div>
+        <div style="display:flex;gap:6px;margin-top:8px">
+          <input id="f_newmodel" placeholder="＋ موديل جديد (مثال: JCB 3CX)" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddModel();}">
+          <button type="button" class="btn outline sm" onclick="quickAddModel()">إضافة</button>
+        </div>
+      </div>
+      <div class="field full"><label>الموردون وسعر الشراء من كل مورد</label>
+        <div id="psRows"></div>
+        <button type="button" class="btn outline sm" onclick="psAddRow()">＋ إضافة مورد</button>
+        <datalist id="psSupList">${db.suppliers.map(s=>`<option value="${esc(s.name)}">${esc(s.phone||'')}</option>`).join('')}</datalist>
+      </div>
+      <div class="field full"><label>يناسب معدات (نص حر إضافي — اختياري)</label><input id="f_models" value="${esc(d.models||'')}" placeholder="مثال: CAT 320D, Komatsu PC200"></div>
       <div class="field"><label>سعر الشراء</label><input id="f_cost" type="number" min="0" step="0.01" value="${num(d.costPrice)}"></div>
       <div class="field"><label>سعر البيع (قطاعي)</label><input id="f_price" type="number" min="0" step="0.01" value="${num(d.salePrice)}"></div>
       <div class="field"><label>سعر الجملة</label><input id="f_whole" type="number" min="0" step="0.01" value="${num(d.wholesalePrice)}"></div>
@@ -3042,6 +3167,7 @@ function productForm(id){
     `<button class="btn green" onclick="saveProduct(${p?`'${p.id}'`:'null'})">💾 حفظ</button>
      <button class="btn ghost" onclick="closeModal()">إلغاء</button>`);
   PIMG_PEND = {changed:false, full:null, thumb:null}; pimgPreview(p && p.hasImg ? p.id : null);
+  psRender();
   setTimeout(()=> $('#f_name') && $('#f_name').focus(), 60);
 }
 
@@ -3210,7 +3336,9 @@ function saveProduct(id){
     notes: $('#f_notes').value.trim(),
     brand: $('#f_brand').value.trim(), partNo: $('#f_partno').value.trim(), quality: $('#f_quality').value,
     location: $('#f_loc').value.trim(), altNos: $('#f_alt').value.trim(), models: $('#f_models').value.trim(),
-    wholesalePrice: num($('#f_whole').value), leadDays: Math.max(0, num($('#f_lead').value))
+    wholesalePrice: num($('#f_whole').value), leadDays: Math.max(0, num($('#f_lead').value)),
+    modelIds: Array.from(MP_SEL || []),
+    partSuppliers: (PS_ROWS || []).map(r => ({name:String(r.name || '').trim(), phone:String(r.phone || '').trim(), price:num(r.price)})).filter(r => r.name || r.phone || num(r.price) > 0)
   };
   if(PIMG_PEND.changed) data.hasImg = !!PIMG_PEND.full;
   ensureShelf(data.location);
@@ -5672,10 +5800,10 @@ function reportItemCard(){
       <div class="stat o"><div class="lbl">إجمالي المشتريات</div><div class="val">${fmtInt(purQ)}</div></div>
       <div class="stat g"><div class="lbl">إجمالي المبيع</div><div class="val">${fmtInt(soldQ)}</div></div>
       <div class="stat p"><div class="lbl">متوسط سعر البيع</div><div class="val">${fmt(avgSale)}</div></div>
-      <div class="stat"><div class="lbl">أول دخول</div><div class="val" style="font-size:14px">${firstIn ? arDate(dateOnly(firstIn.date)) : '-'}</div></div>
-      <div class="stat"><div class="lbl">أول بيع</div><div class="val" style="font-size:14px">${firstSale ? arDate(dateOnly(firstSale.date)) : 'لم يُبع'}</div></div>
-      <div class="stat"><div class="lbl">آخر بيع</div><div class="val" style="font-size:14px">${lastSale ? arDate(dateOnly(lastSale.date)) : '-'}</div></div>
-      <div class="stat"><div class="lbl">آخر شراء</div><div class="val" style="font-size:14px">${lastPur ? arDate(dateOnly(lastPur.date)) : '-'}</div></div>
+      <div class="stat"><div class="lbl">أول دخول</div><div class="val" style="font-size:14px">${firstIn ? arDateLong(dateOnly(firstIn.date)) : '-'}</div></div>
+      <div class="stat"><div class="lbl">أول بيع</div><div class="val" style="font-size:14px">${firstSale ? arDateLong(dateOnly(firstSale.date)) : 'لم يُبع'}</div></div>
+      <div class="stat"><div class="lbl">آخر بيع</div><div class="val" style="font-size:14px">${lastSale ? arDateLong(dateOnly(lastSale.date)) : '-'}</div></div>
+      <div class="stat"><div class="lbl">آخر شراء</div><div class="val" style="font-size:14px">${lastPur ? arDateLong(dateOnly(lastPur.date)) : '-'}</div></div>
       <div class="stat"><div class="lbl">أيام من أول دخول لأول بيع</div><div class="val">${daysToFirstSale === null ? '-' : fmtInt(daysToFirstSale)}</div></div>
     </div>
     ${Math.abs(startBal) > 0.0001 ? `<div class="alert warn">يوجد رصيد ${fmtInt(startBal)} قبل أول حركة مسجلة (بيانات قديمة أو تعديل مباشر).</div>` : ''}
@@ -5737,7 +5865,7 @@ function reportDead(){
       <div class="stat r"><div class="lbl">قيمة رأس المال المجمَّد</div><div class="val">${fmt(tv)}</div></div>
       <div class="stat a"><div class="lbl">نسبة من قيمة المخزون</div><div class="val">${rpPct(tv, allVal)}</div></div></div>
     <div class="table-wrap"><table><thead><tr><th>الكود</th><th>الصنف</th><th>الكمية</th><th>قيمة التكلفة</th><th>آخر بيع</th><th>آخر شراء</th><th>مدة الركود (يوم)</th></tr></thead><tbody>
-    ${list.map(x => `<tr><td>${esc(x.p.code||'')}</td><td><b>${esc(x.p.name)}</b></td><td>${fmtInt(x.p.qty)}</td><td>${fmt(x.value)}</td><td>${x.ls?arDate(x.ls):'<span class="badge r">لم يُبع قط</span>'}</td><td>${x.lp?arDate(x.lp):'-'}</td><td><b>${fmtInt(x.idle)}</b></td></tr>`).join('') || rpEmpty(7, 'لا توجد أصناف راكدة بهذه المدة 👍')}
+    ${list.map(x => `<tr><td>${esc(x.p.code||'')}</td><td><b>${esc(x.p.name)}</b></td><td>${fmtInt(x.p.qty)}</td><td>${fmt(x.value)}</td><td>${x.ls?arDateLong(x.ls):'<span class="badge r">لم يُبع قط</span>'}</td><td>${x.lp?arDateLong(x.lp):'-'}</td><td><b>${fmtInt(x.idle)}</b></td></tr>`).join('') || rpEmpty(7, 'لا توجد أصناف راكدة بهذه المدة 👍')}
     </tbody></table></div>
     <div class="hint" style="margin-top:8px">المدة محسوبة من آخر بيع، وإن لم يُبع الصنف قط فمن آخر شراء أو تاريخ إضافته. هذا التقرير لا يتأثر بفلتر التاريخ.</div></div>`;
 }
@@ -5796,7 +5924,7 @@ function reportSupplierCompare(){
     <div class="toolbar"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" style="width:auto" ${R.cmpAll?'checked':''} onchange="rp().cmpAll=this.checked;render()"> إظهار الأصناف المشتراة من مورد واحد أيضًا</label></div>
     <div class="table-wrap"><table><thead><tr><th>الصنف</th><th>المورد</th><th>آخر سعر</th><th>تاريخ آخر شراء</th><th>متوسط السعر</th><th>إجمالي الكمية</th><th>الفرق عن الأرخص</th></tr></thead><tbody>
     ${list.map(p => { const sup = Object.values(p.S).sort((a,b) => a.last - b.last), min = sup[0].last;
-      return sup.map((s,i) => `<tr style="${i===0?'border-top:2px solid var(--border)':''}">${i===0?`<td rowspan="${sup.length}"><b>${esc(p.name)}</b><br><span class="hint">${esc(p.code||'')}</span></td>`:''}<td>${esc(s.name)}</td><td><b>${fmt(s.last)}</b></td><td>${arDate(s.lastDate)}</td><td>${fmt(s.total/s.qty)}</td><td>${fmtInt(s.qty)}</td><td>${i===0&&sup.length>1?'<span class="badge g">الأرخص</span>':sup.length===1?'-':`<span style="color:var(--danger)">+${fmt(s.last-min)} (${fmt((s.last-min)/min*100)}%)</span>`}</td></tr>`).join(''); }).join('') || rpEmpty(7, 'لا توجد أصناف اشتُريت من أكثر من مورد بعد')}
+      return sup.map((s,i) => `<tr style="${i===0?'border-top:2px solid var(--border)':''}">${i===0?`<td rowspan="${sup.length}"><b>${esc(p.name)}</b><br><span class="hint">${esc(p.code||'')}</span></td>`:''}<td>${esc(s.name)}</td><td><b>${fmt(s.last)}</b></td><td>${arDateLong(s.lastDate)}</td><td>${fmt(s.total/s.qty)}</td><td>${fmtInt(s.qty)}</td><td>${i===0&&sup.length>1?'<span class="badge g">الأرخص</span>':sup.length===1?'-':`<span style="color:var(--danger)">+${fmt(s.last-min)} (${fmt((s.last-min)/min*100)}%)</span>`}</td></tr>`).join(''); }).join('') || rpEmpty(7, 'لا توجد أصناف اشتُريت من أكثر من مورد بعد')}
     </tbody></table></div>
     <div class="hint" style="margin-top:8px">السعر = سعر الوحدة الفعلي بعد خصم السطر وخصم الفاتورة. هذا التقرير لا يتأثر بفلتر التاريخ.</div></div>`;
 }
@@ -5891,7 +6019,8 @@ function dashWidgetCard(title, body, link){
 }
 function dashWidgetHTML(id){
   const days = num(db.settings.dash.widgetDays) || 30, to = todayStr(), from = addDays(to, -(days - 1));
-  const row = (a, b, c) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px"><div>${a}</div><div style="font-weight:700;${c||''}">${b}</div></div>`;
+  const row = (a, b, c) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px"><div style="min-width:0;overflow-wrap:anywhere">${a}</div><div style="font-weight:700;white-space:nowrap;${c||''}">${b}</div></div>`;
+  const nm = n => `<span title="${esc(n)}">${esc(shortName(n))}</span>`;
   const none = '<div class="empty">لا توجد بيانات</div>';
   const goReport = (t) => `state.reportTab='${t}';go('reports')`;
   if(id === 'topItems'){
@@ -5900,23 +6029,23 @@ function dashWidgetHTML(id){
   }
   if(id === 'topCustomers'){
     const l = custAgg(from, to).sort((a,b) => b.net - a.net).slice(0,5);
-    return dashWidgetCard(`👥 أفضل العملاء (${days} يوم)`, l.map(m => row(esc(m.name), fmt(m.net) + ' ' + CUR, 'color:var(--success)')).join('') || none, goReport('margin'));
+    return dashWidgetCard(`👥 أفضل العملاء (${days} يوم)`, l.map(m => row(nm(m.name), `<span title="${esc(money(m.net))}">${fmtCompact(m.net)}</span> ${CUR}`, 'color:var(--success)')).join('') || none, goReport('margin'));
   }
   if(id === 'aging'){
     const H = ['0–30','31–60','61–90','+90','سابق'], c = agingTotals(agingFor('customer')), s = agingTotals(agingFor('supplier'));
     const body = `<table style="font-size:12.5px"><thead><tr><th></th>${H.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>
-      <tr><td><b>عملاء</b></td>${c.map((x,i) => `<td style="${i===3&&x>0?'color:var(--danger);font-weight:700':''}">${fmt(x)}</td>`).join('')}</tr>
-      <tr><td><b>موردون</b></td>${s.map(x => `<td>${fmt(x)}</td>`).join('')}</tr></tbody></table>`;
+      <tr><td><b>عملاء</b></td>${c.map((x,i) => `<td style="${i===3&&x>0?'color:var(--danger);font-weight:700':''}" title="${esc(money(x))}">${fmtCompact(x)}</td>`).join('')}</tr>
+      <tr><td><b>موردون</b></td>${s.map(x => `<td title="${esc(money(x))}">${fmtCompact(x)}</td>`).join('')}</tr></tbody></table>`;
     return dashWidgetCard('⏳ أعمار الديون (يوم)', body, goReport('aging'));
   }
   if(id === 'dead'){
     const l = deadStockList(90).slice(0,5), tv = deadStockList(90).reduce((a,x) => a + x.value, 0);
-    return dashWidgetCard('🐌 أصناف راكدة (+90 يوم)', (l.length ? `<div class="hint" style="margin-bottom:4px">رأس مال مجمّد: <b>${fmt(tv)} ${CUR}</b></div>` : '') + (l.map(x => row(esc(x.p.name), fmt(x.value) + ' ' + CUR, 'color:var(--warn)')).join('') || '<div class="empty">لا توجد أصناف راكدة 👍</div>'), goReport('dead'));
+    return dashWidgetCard('🐌 أصناف راكدة (+90 يوم)', (l.length ? `<div class="hint" style="margin-bottom:4px">رأس مال مجمّد: <b>${fmtCompact(tv)} ${CUR}</b></div>` : '') + (l.map(x => row(esc(x.p.name), `<span title="${esc(money(x.value))}">${fmtCompact(x.value)}</span> ${CUR}`, 'color:var(--warn)')).join('') || '<div class="empty">لا توجد أصناف راكدة 👍</div>'), goReport('dead'));
   }
   if(id === 'expenseSplit'){
     const M = {}; db.expenses.filter(e => inRange(dateOnly(e.date), from, to)).forEach(e => M[e.type || 'أخرى'] = (M[e.type || 'أخرى'] || 0) + num(e.amount));
     const l = Object.entries(M).sort((a,b) => b[1] - a[1]).slice(0,6), mx = Math.max(1, ...l.map(x => x[1]));
-    return dashWidgetCard(`💸 المصروفات (${days} يوم)`, l.map(([n,v]) => `<div style="padding:5px 0;font-size:13px"><div style="display:flex;justify-content:space-between"><span>${esc(n)}</span><b>${fmt(v)}</b></div>${rpBar(v/mx*100,'var(--danger)')}</div>`).join('') || none, "go('expenses')");
+    return dashWidgetCard(`💸 المصروفات (${days} يوم)`, l.map(([n,v]) => `<div style="padding:5px 0;font-size:13px"><div style="display:flex;justify-content:space-between;gap:8px"><span style="min-width:0;overflow-wrap:anywhere">${esc(n)}</span><b style="white-space:nowrap" title="${esc(money(v))}">${fmtCompact(v)}</b></div>${rpBar(v/mx*100,'var(--danger)')}</div>`).join('') || none, "go('expenses')");
   }
   if(id === 'lowList'){
     const l = db.products.filter(p => num(p.qty) <= num(p.minQty)).sort((a,b) => num(a.qty) - num(b.qty)).slice(0,6);
@@ -6485,7 +6614,7 @@ function reportSales(from, to){
     <div class="table-wrap"><table>
       <thead><tr><th>الفاتورة</th><th>التاريخ</th><th>العميل</th><th>الصافي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
       <tbody>${sales.slice().reverse().map(s=>`<tr>
-        <td>${esc(s.number)}</td><td>${arDate(dateOnly(s.date))}</td><td>${esc(s.customerName)}</td>
+        <td>${esc(s.number)}</td><td>${arDateLong(dateOnly(s.date))}</td><td>${esc(s.customerName)}</td>
         <td>${fmt(saleNet(s))}</td><td style="color:var(--success)">${fmt(s.paid)}</td>
         <td style="color:var(--danger)">${fmt(saleNet(s)-num(s.paid))}</td></tr>`).join('') ||
         '<tr><td colspan="6"><div class="empty">لا توجد فواتير في هذه الفترة</div></td></tr>'}</tbody>
@@ -6569,7 +6698,7 @@ function reportPurchases(from, to){
     <div class="table-wrap"><table>
       <thead><tr><th>الفاتورة</th><th>التاريخ</th><th>المورد</th><th>الصافي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
       <tbody>${purs.slice().reverse().map(p=>`<tr>
-        <td>${esc(p.number)}</td><td>${arDate(dateOnly(p.date))}</td><td>${esc(p.supplierName)}</td>
+        <td>${esc(p.number)}</td><td>${arDateLong(dateOnly(p.date))}</td><td>${esc(p.supplierName)}</td>
         <td>${fmt(purchaseNet(p))}</td><td style="color:var(--success)">${fmt(p.paid)}</td>
         <td style="color:var(--danger)">${fmt(purchaseNet(p)-num(p.paid))}</td></tr>`).join('') ||
         '<tr><td colspan="6"><div class="empty">لا توجد فواتير</div></td></tr>'}</tbody>
@@ -6646,7 +6775,7 @@ function reportProfit(from, to){
 
   return `
   <div class="card">
-    <h3>💰 قائمة الأرباح والخسائر — من ${arDate(from)} إلى ${arDate(to)}</h3>
+    <h3>💰 قائمة الأرباح والخسائر — من ${arDateLong(from)} إلى ${arDateLong(to)}</h3>
     <table style="font-size:14px">
       <tbody>
         <tr><td style="width:60%">إجمالي المبيعات (قبل الخصم)</td><td style="text-align:left;font-weight:700">${fmt(grossSales)} ${CUR}</td></tr>
@@ -6759,7 +6888,7 @@ function reportSearch(){
       <tbody>${all.length ? all.slice(0,300).map(x=>`<tr>
         <td><span class="badge ${typeBadge[x._type]}">${typeLabels[x._type]}</span></td>
         <td><b>${esc(x.number)}</b></td>
-        <td>${arDate(dateOnly(x.date))}</td>
+        <td>${arDateLong(dateOnly(x.date))}</td>
         <td>${esc(x._party||'-')}</td>
         <td><b>${fmt(x._type==='sale'?saleNet(x):x._type==='purchase'?purchaseNet(x):x.total)}</b></td>
         <td style="font-size:12px;color:var(--muted)">${esc(x._parent||'-')}</td>
@@ -6867,7 +6996,7 @@ function printCurrentReport(){
         <div class="big"><span>مجمل الربح:</span><b>${fmt(netSales-cogs)} ${CUR}</b></div>
       </div>
       <table><thead><tr><th>الفاتورة</th><th>التاريخ</th><th>العميل</th><th>الصافي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
-      <tbody>${sales.map(s=>`<tr><td>${esc(s.number)}</td><td>${arDate(dateOnly(s.date))}</td><td>${esc(s.customerName)}</td>
+      <tbody>${sales.map(s=>`<tr><td>${esc(s.number)}</td><td>${arDateLong(dateOnly(s.date))}</td><td>${esc(s.customerName)}</td>
         <td>${fmt(saleNet(s))}</td><td>${fmt(s.paid)}</td><td>${fmt(saleNet(s)-num(s.paid))}</td></tr>`).join('')}</tbody></table>`;
   }
   else if(state.reportTab === 'purchases'){
@@ -6885,7 +7014,7 @@ function printCurrentReport(){
         <div class="big"><span>المتبقي:</span><b>${fmt(total-paid)} ${CUR}</b></div>
       </div>
       <table><thead><tr><th>الفاتورة</th><th>التاريخ</th><th>المورد</th><th>الصافي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
-      <tbody>${purs.map(p=>`<tr><td>${esc(p.number)}</td><td>${arDate(dateOnly(p.date))}</td><td>${esc(p.supplierName)}</td>
+      <tbody>${purs.map(p=>`<tr><td>${esc(p.number)}</td><td>${arDateLong(dateOnly(p.date))}</td><td>${esc(p.supplierName)}</td>
         <td>${fmt(purchaseNet(p))}</td><td>${fmt(p.paid)}</td><td>${fmt(purchaseNet(p)-num(p.paid))}</td></tr>`).join('')}</tbody></table>`;
   }
   else if(state.reportTab === 'inventory'){
@@ -6934,7 +7063,7 @@ function printCurrentReport(){
   else if(state.reportTab === 'stkdiff'){ title='فروق الجرد'; content = reportStocktakeDiff(from,to); }
   else { return toast('اختر تقريرًا قابلاً للطباعة','warn'); }
 
-  printHTML(title, `${printHeader(title + ' — من ' + arDate(from) + ' إلى ' + arDate(to))}${content}`);
+  printHTML(title, `${printHeader(title + ' — من ' + arDateLong(from) + ' إلى ' + arDateLong(to))}${content}`);
 }
 
 /* ==========================================================================
@@ -7242,7 +7371,7 @@ function viewStocktake(id){
     <div class="alert info" style="margin-top:10px">العجز: <b>${fmt(h.shortageValue)}</b> — الزيادة: <b>${fmt(h.surplusValue)}</b> ${CUR}${h.note?' — '+esc(h.note):''}</div>`, `<button class="btn ghost" onclick="closeModal()">إغلاق</button>`);
 }
 function printStocktakeSheet(){
-  printHTML('كشف جرد', `${printHeader('كشف جرد المخزون — '+arDate(todayStr()))}<table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>التصنيف</th><th>الدفترية</th><th>الفعلية</th><th>ملاحظات</th></tr></thead><tbody>
+  printHTML('كشف جرد', `${printHeader('كشف جرد المخزون — '+arDateLong(todayStr()))}<table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>التصنيف</th><th>الدفترية</th><th>الفعلية</th><th>ملاحظات</th></tr></thead><tbody>
     ${stkRows().map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.code)}</td><td>${esc(p.name)}</td><td>${esc(p.category||'')}</td><td>${fmtInt(p.qty)}</td><td style="width:90px"></td><td style="width:130px"></td></tr>`).join('')}</tbody></table>`);
 }
 
@@ -7257,7 +7386,7 @@ function reportInvProfit(from, to){
     const rets = retOfSale(s.id), rt = rets.reduce((a,r)=>a+num(r.total),0), rc = rets.reduce((a,r)=>a+num(r.costTotal||0),0);
     const net = saleNet(s)-rt, cost = saleCost(s)-rc, pr = net-cost;
     tNet+=net; tCost+=cost; tProfit+=pr;
-    return `<tr><td><b>${esc(s.number)}</b></td><td>${arDate(dateOnly(s.date))}</td><td>${esc(s.customerName||'عميل نقدي')}</td><td>${fmt(net)}</td><td>${fmt(cost)}</td><td style="color:${pr>=0?'var(--success)':'var(--danger)'}"><b>${fmt(pr)}</b></td><td>${net>0?fmt(pr/net*100)+'%':'-'}</td></tr>`;
+    return `<tr><td><b>${esc(s.number)}</b></td><td>${arDateLong(dateOnly(s.date))}</td><td>${esc(s.customerName||'عميل نقدي')}</td><td>${fmt(net)}</td><td>${fmt(cost)}</td><td style="color:${pr>=0?'var(--success)':'var(--danger)'}"><b>${fmt(pr)}</b></td><td>${net>0?fmt(pr/net*100)+'%':'-'}</td></tr>`;
   }).join('');
   return `<div class="card"><h3>🧾 ربح كل فاتورة بيع (بعد خصم المرتجعات)</h3>
     <div class="alert info">إجمالي الفواتير: <b>${sales.length}</b> — صافي المبيعات: <b>${fmt(tNet)}</b> — التكلفة: <b>${fmt(tCost)}</b> — الربح: <b>${fmt(tProfit)} ${CUR}</b></div>
@@ -8454,7 +8583,10 @@ function findAlternatives(p){
   return db.products.filter(x=>x.id!==p.id && num(x.qty)>0 && [x.partNo, ...String(x.altNos||'').split(/[,،;\n]+/)].some(k=>keys.has(String(k||'').trim().toLowerCase())));
 }
 function productMatches(p,q){
-  return nrm(`${p.name} ${p.code} ${p.barcode} ${p.category} ${p.brand||''} ${p.partNo||''} ${p.altNos||''} ${p.models||''} ${p.location||''}`).includes(nrm(q));
+  const hay = `${p.name} ${p.code} ${p.barcode} ${p.category} ${p.brand||''} ${p.partNo||''} ${p.altNos||''} ${p.models||''} ${p.location||''} ${productModelLabels(p).join(' ')} ${(Array.isArray(p.partSuppliers)?p.partSuppliers:[]).map(s=>(s.name||'')+' '+(s.phone||'')).join(' ')}`;
+  if(nrm(hay).includes(nrm(q))) return true;
+  const k = numKey(q);
+  return !!k && productNumbers(p).some(n => numKey(n).includes(k));
 }
 
 /* ---------- كارت الصنف ---------- */
@@ -8473,13 +8605,17 @@ function itemCard(id){
     </div>
     <div style="font-size:12.5px;line-height:1.9;margin-bottom:10px">
       ${p.brand?`<b>الماركة:</b> ${esc(p.brand)} &nbsp; `:''}${p.partNo?`<b>الرقم الأصلي:</b> ${esc(p.partNo)} &nbsp; `:''}${p.quality?`<b>النوع:</b> ${esc(p.quality)} &nbsp; `:''}${p.location?`<b>الموقع:</b> ${esc(p.location)}`:''}
-      ${p.models?`<br><b>يناسب:</b> ${esc(p.models)}`:''}${p.altNos?`<br><b>أرقام بديلة:</b> ${esc(p.altNos)}`:''}
+      ${(()=>{ const ms = productModels(p), nums = productNumbers(p), alts2 = nums.filter(n => n !== p.partNo), sup = partSuppliers(p);
+        return (ms.length ? `<br><b>يركب على:</b> ${ms.map(m=>`<span class="chip model">${esc(modelLabel(m))}</span>`).join(' ')}` : '')
+          + (nums.length ? `<br><b>الأرقام:</b> ${p.partNo?`<span class="chip oem">${esc(p.partNo)}</span>`:''} ${alts2.map(n=>`<span class="chip alt">${esc(n)}</span>`).join(' ')}` : '')
+          + (sup.length ? `<br><b>الموردون:</b> ${sup.map(s=>esc(s.name || s.phone || '-')+(num(s.price)?' ('+fmt(s.price)+' '+CUR+')':'')).join('، ')}` : '')
+          + (p.models ? `<br><span style="color:var(--muted)">نص قديم: ${esc(p.models)}</span>` : ''); })()}
       ${alts.length?`<br><b>بدائل متوفرة:</b> ${alts.map(a=>esc(a.name)+' ('+fmtInt(a.qty)+')').join('، ')}`:''}
     </div>
     <div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الحركة</th><th>الكمية</th><th>السعر</th><th>المرجع / ملاحظة</th></tr></thead>
     <tbody>${mv.map(m=>`<tr><td>${esc(String(m.date||'').slice(0,16))}</td><td>${esc(MV_LABEL[m.type]||m.type)}</td>
       <td style="color:${num(m.qty)>=0?'var(--success)':'var(--danger)'}"><b>${num(m.qty)>0?'+':''}${fmtInt(m.qty)}</b></td><td>${m.price?fmt(m.price):'-'}</td><td>${esc(m.ref||'')} ${esc(m.note||'')}</td></tr>`).join('')||'<tr><td colspan="5"><div class="empty">لا توجد حركات مسجلة</div></td></tr>'}</tbody></table></div>`,
-    `<button class="btn ghost" onclick="closeModal()">إغلاق</button>`);
+    `<button class="btn outline" onclick="closeModal();openProduct('${p.id}')">صفحة الصنف</button><button class="btn ghost" onclick="closeModal()">إغلاق</button>`);
 }
 
 /* ---------- النواقص وأمر الشراء ---------- */
@@ -9314,6 +9450,7 @@ const G_IC = {
   dashboard:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>',
   receipt:'<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
   tag:'<path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
+  engine:'<circle cx="7" cy="7" r="2.4"/><circle cx="17" cy="7" r="2.4"/><circle cx="7" cy="17" r="2.4"/><circle cx="17" cy="17" r="2.4"/><path d="M9.4 7h5.2M7 9.4v5.2M17 9.4v5.2M9.4 17h5.2"/>',
   inbox:'<path d="M12 3v11"/><path d="M8 10l4 4 4-4"/><path d="M4 15v5h16v-5"/>',
   undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
   redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>',
@@ -9771,6 +9908,7 @@ const NAV_DEF = [
   {id:'purchase-returns', ico:navSvg('redo'), label:'مرتجع الشراء'},
   {sep:1, label:'المخزون والأطراف'},
   {id:'products', ico:navSvg('box'), label:'المنتجات والمخزون'},
+  {id:'models', ico:navSvg('engine'), label:'موديلات المعدات'},
   {id:'shelves', ico:navSvg('shelf'), label:'الرفوف'},
   {id:'reorder', ico:navSvg('cart'), label:'اقتراح إعادة الطلب'},
   {id:'stocktake', ico:navSvg('clipboard'), label:'الجرد'},
@@ -10546,6 +10684,26 @@ wrap('renderDashboard', h=>{
   return h.slice(0,i)+tiles+boxes+h.slice(i);
 });
 const css=document.createElement('style'); css.textContent=`
+/* v8 — داشبورد ببيانات حقيقية: أسماء مش مقصوصة، أرقام مختصرة، شارات بمقارنة، أول يوم */
+.stat .lbl{min-width:0;overflow-wrap:anywhere}
+.stat .val{white-space:nowrap}
+.stat .val.long{font-size:21px;white-space:normal;line-height:1.25}
+.stat .val.xlong{font-size:17px;letter-spacing:-.3px;white-space:normal;line-height:1.25}
+.delta{display:flex;align-items:center;gap:6px;margin-top:9px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.delta .badge{font-size:11px;padding:2px 8px;font-weight:800}
+.delta .dl{font-size:11px;opacity:.9}
+.rrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.rrow .rname{min-width:0;overflow-wrap:anywhere;line-height:1.6}
+.rrow .ramt{font-weight:700;white-space:nowrap}
+.wcard{text-align:center;padding:30px 22px}
+.wcard .wico{font-size:42px;line-height:1}
+.wsteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:20px;text-align:right}
+.wcard h3{font-size:20px}
+.wstep{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--border);background:var(--surface-2)}
+.wstep-h{display:flex;align-items:center;gap:8px}
+.wstep .wnum{width:26px;height:26px;border-radius:999px;background:var(--primary);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none}
+.wstep-h b{font-size:14px}
+
 .v7tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}@media(max-width:1250px){.v7tiles{grid-template-columns:repeat(3,1fr)}}@media(max-width:420px){.v7tiles{gap:8px}.v7tile{padding:12px 6px;font-size:12px}}
 .v7tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px 10px;border:0;border-radius:14px;color:#fff;cursor:pointer;font-weight:700;font-size:13.5px;box-shadow:0 6px 16px rgba(0,0,0,.14);transition:transform .15s}
 .v7tile:hover{transform:translateY(-3px)}
@@ -10561,6 +10719,363 @@ const css=document.createElement('style'); css.textContent=`
 .sb-collapsed .nbadge{position:absolute;top:2px;left:2px;min-width:16px;height:16px;font-size:9px;padding:0 4px}
 `; document.head.appendChild(css);
 updateBadges();
+})();
+
+</script>
+<script>
+/* ===== موديلات المعدات (v9) ===== */
+/* ==========================================================================
+   موديلات المعدات + الأرقام البديلة + موردو القطعة  (v9)
+   كل الحقول هنا إضافية: db.models مصفوفة جديدة، و p.modelIds / p.partSuppliers
+   على الصنف. لو الحقول مش موجودة في البيانات القديمة بتتعامل كأنها فاضية،
+   ومفيش أي تغيير في مفاتيح التخزين أو شكل البيانات القديمة.
+   ========================================================================== */
+function modelLabel(m){ return [String((m&&m.brand)||'').trim(), String((m&&m.model)||'').trim()].filter(Boolean).join(' '); }
+function modelById(id){ return db.models.find(m => m.id === id) || null; }
+function modelsSorted(){ return db.models.slice().sort((a,b) => modelLabel(a).localeCompare(modelLabel(b), 'ar')); }
+function modelParts(id){ return db.products.filter(p => Array.isArray(p.modelIds) && p.modelIds.includes(id)); }
+function modelPartsCount(id){ return modelParts(id).length; }
+function productModels(p){ return (Array.isArray(p.modelIds) ? p.modelIds : []).map(modelById).filter(Boolean); }
+function productModelLabels(p){ return productModels(p).map(modelLabel); }
+function productNumbers(p){
+  const out = [];
+  const push = v => { const t = String(v || '').trim(); if(t && !out.includes(t)) out.push(t); };
+  push(p.partNo);
+  String(p.altNos || '').split(/[,،;|\n]+/).forEach(push);
+  return out;
+}
+function partSuppliers(p){ return Array.isArray(p.partSuppliers) ? p.partSuppliers.filter(s => s && (s.name || s.phone || num(s.price))) : []; }
+function numKey(s){ return String(s || '').toLowerCase().replace(/[^0-9a-z\u0621-\u064A]/g, ''); }
+function cheapestSupplier(p){
+  const l = partSuppliers(p).filter(s => num(s.price) > 0).sort((a,b) => num(a.price) - num(b.price));
+  return l.length ? l[0] : null;
+}
+function productsWithModel(p, modelId){ return Array.isArray(p.modelIds) && p.modelIds.includes(modelId); }
+
+/* ---------- اختيار الموديلات داخل نموذج الصنف ---------- */
+let MP_SEL = new Set();
+function mpInit(p){
+  MP_SEL = new Set(Array.isArray(p && p.modelIds) ? p.modelIds : []);
+  const txt = nrm((p && p.models) || '');
+  if(txt) db.models.forEach(m => { const lb = nrm(modelLabel(m)); if(lb && txt.includes(lb)) MP_SEL.add(m.id); });
+}
+function mpToggle(id, on){
+  if(!MP_SEL) MP_SEL = new Set();
+  if(on) MP_SEL.add(id); else MP_SEL.delete(id);
+  refreshModelPicker();
+}
+function modelPickerHTML(){
+  const ids = MP_SEL || new Set();
+  if(!db.models.length) return '<div class="hint" style="padding:6px 0">لسه مفيش موديلات مسجلة. اكتب موديل جديد في الخانة تحت وهيتضاف على طول، أو اعملها من صفحة «موديلات المعدات».</div>';
+  const by = {};
+  modelsSorted().forEach(m => { const b = String(m.brand || '').trim() || 'بدون ماركة'; (by[b] = by[b] || []).push(m); });
+  return Object.keys(by).sort((a,b) => a.localeCompare(b, 'ar')).map(b => `
+    <div class="mpgroup"><span class="mpbrand">${esc(b)}</span>
+      <div class="mpchips">${by[b].map(m => `<label class="mpchip${ids.has(m.id) ? ' on' : ''}"><input type="checkbox" value="${m.id}" ${ids.has(m.id) ? 'checked' : ''} onchange="mpToggle('${m.id}',this.checked)"><span>${esc(m.model || modelLabel(m))}</span></label>`).join('')}</div>
+    </div>`).join('');
+}
+function refreshModelPicker(){ const el = $('#f_models_pick'); if(el) el.innerHTML = modelPickerHTML(); }
+function quickAddModel(){
+  const el = $('#f_newmodel'); if(!el) return;
+  const txt = String(el.value || '').trim();
+  if(!txt) return toast('اكتب اسم الموديل الأول','err');
+  const w = txt.split(/\s+/), brand = w.length > 1 ? w.shift() : '', model = w.join(' ');
+  const dup = db.models.find(x => nrm(x.brand) === nrm(brand) && nrm(x.model) === nrm(model));
+  if(dup){ MP_SEL.add(dup.id); el.value = ''; refreshModelPicker(); return toast('الموديل موجود بالفعل — اتحدد','ok'); }
+  const m = {id:uid(), brand, model, notes:'', createdAt:nowStr()};
+  db.models.push(m); MP_SEL.add(m.id); el.value = '';
+  save(); refreshModelPicker(); toast('تمت إضافة الموديل','ok');
+}
+
+/* ---------- موردو القطعة داخل نموذج الصنف ---------- */
+let PS_ROWS = [];
+function psRowHTML(r, i){
+  return `<div class="psrow">
+    <input placeholder="اسم المورد" value="${esc(r.name || '')}" list="psSupList" oninput="PS_ROWS[${i}].name=this.value" onchange="psPickSupplier(${i},this.value)">
+    <input placeholder="التليفون" value="${esc(r.phone || '')}" inputmode="tel" oninput="PS_ROWS[${i}].phone=this.value">
+    <input type="number" min="0" step="0.01" placeholder="سعر الشراء" value="${num(r.price) ? num(r.price) : ''}" oninput="PS_ROWS[${i}].price=this.value">
+    <button type="button" class="btn xs red" onclick="psDel(${i})" title="حذف المورد">✕</button>
+  </div>`;
+}
+function psRender(){
+  const el = $('#psRows'); if(!el) return;
+  el.innerHTML = PS_ROWS.length ? PS_ROWS.map(psRowHTML).join('') : '<div class="hint" style="padding:6px 0">مفيش موردين مسجلين للقطعة دي — ضيف المورد وسعر الشراء منه علشان تعرف تشتريها منين.</div>';
+}
+function psAddRow(name, phone, price){ PS_ROWS.push({name:name || '', phone:phone || '', price:price || ''}); psRender(); }
+function psDel(i){ PS_ROWS.splice(i, 1); psRender(); }
+function psPickSupplier(i, val){
+  const s = db.suppliers.find(x => nrm(x.name) === nrm(val));
+  if(s && !String(PS_ROWS[i].phone || '').trim()){ PS_ROWS[i].phone = s.phone || ''; psRender(); }
+}
+
+/* ---------- صفحة موديلات المعدات ---------- */
+function renderModels(){
+  if(state.modelSel) return renderModelParts(state.modelSel);
+  const q = String(state.modelQ || '').trim();
+  const all = modelsSorted();
+  const list = q ? all.filter(m => nrm(modelLabel(m) + ' ' + (m.notes || '')).includes(nrm(q))) : all;
+  const parts = q ? db.products.filter(p => productMatches(p, q)).slice(0, 60) : [];
+  const linked = db.products.filter(p => Array.isArray(p.modelIds) && p.modelIds.length).length;
+  const noModel = db.products.length - linked;
+
+  return `
+  <div class="page-head">
+    <div><h2>🚜 موديلات المعدات</h2><span class="sub">${fmtInt(all.length)} موديل — ${fmtInt(linked)} صنف مربوط بموديل</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn outline" onclick="go('products')">📦 كل الأصناف</button>
+      <button class="btn green" onclick="modelForm()">＋ موديل جديد</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div style="max-width:680px">
+      <div style="display:flex;gap:8px;align-items:center">
+        <input class="search-box" placeholder="🔍 ابحث بموديل المكنة أو برقم القطعة…" value="${esc(q)}"
+          oninput="state.modelQ=this.value; render();">
+        ${q ? `<button class="btn ghost sm" onclick="state.modelQ='';render()">مسح</button>` : ''}
+      </div>
+      <div class="hint" style="margin-top:8px">مثال: JCB 3CX أو 331/12345 أو 5I-7890 — البحث بيشتغل بالماركة، الموديل، رقم القطعة الأصلي أو البديل</div>
+    </div>
+  </div>
+
+  ${q ? `<div class="card" style="margin-bottom:16px">
+    <h3>🔎 قطع مطابقة للبحث (${fmtInt(parts.length)})</h3>
+    ${parts.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>الصنف</th><th>الرقم الأصلي</th><th>أرقام بديلة</th><th>يركب على</th><th>المتاح</th><th>سعر البيع</th><th>الصنف</th></tr></thead>
+      <tbody>${parts.map(p => `<tr>
+        <td><b>${esc(p.name)}</b></td>
+        <td>${p.partNo ? `<span class="chip">${esc(p.partNo)}</span>` : '-'}</td>
+        <td>${productNumbers(p).filter(n => n !== p.partNo).map(n => `<span class="chip alt">${esc(n)}</span>`).join(' ') || '-'}</td>
+        <td>${productModelLabels(p).map(l => `<span class="chip model">${esc(l)}</span>`).join(' ') || '<span style="color:var(--muted)">—</span>'}</td>
+        <td><b>${fmtInt(p.qty)}</b></td>
+        <td>${fmt(p.salePrice)}</td>
+        <td><button class="btn xs outline" onclick="openProduct('${p.id}')">فتح الصنف</button></td>
+      </tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty">مفيش قطعة بالرقم أو الاسم ده</div>'}
+  </div>` : ''}
+
+  ${(!q || list.length) ? `<div class="card">
+    <h3>الموديلات (${fmtInt(list.length)})</h3>
+    ${list.length ? `<div class="mgrid">${list.map(m => {
+      const n = modelPartsCount(m.id);
+      return `<div class="mcard" onclick="state.modelSel='${m.id}';render()">
+        <div class="mbrand">${esc(m.brand || 'بدون ماركة')}</div>
+        <div class="mmodel">${esc(m.model || modelLabel(m))}</div>
+        <div class="mfoot">
+          <span class="badge ${n ? 'g' : 'gray'}">${fmtInt(n)} قطعة</span>
+          <span class="macts">
+            <span class="mact" onclick="event.stopPropagation();modelForm('${m.id}')">تعديل</span>
+            <span class="mact danger" onclick="event.stopPropagation();deleteModel('${m.id}')">حذف</span>
+          </span>
+        </div>
+      </div>`;
+    }).join('')}</div>` : `<div class="empty"><span class="big">🚜</span>${q ? 'مفيش موديل بالاسم ده' : 'لسه مفيش موديلات — اضغط «＋ موديل جديد» وابدأ بموديلات المكن اللي بتتعامل فيها'}</div>`}
+    ${noModel > 0 ? `<div class="hint" style="margin-top:12px">فيه ${fmtInt(noModel)} صنف لسه مش مربوط بموديل. اربطهم من تعديل الصنف علشان يظهروا في بحث الموديلات.</div>` : ''}
+  </div>` : ''}`;
+}
+
+function renderModelParts(id){
+  const m = modelById(id);
+  if(!m){ state.modelSel = ''; return renderModels(); }
+  const parts = modelParts(id);
+  const q = String(state.modelQ || '').trim();
+  const list = q ? parts.filter(p => productMatches(p, q)) : parts;
+  return `
+  <div class="page-head">
+    <div>
+      <button class="btn ghost sm" onclick="state.modelSel='';state.modelQ='';render()">→ كل الموديلات</button>
+      <h2 style="margin:8px 0 2px">🚜 ${esc(modelLabel(m))}</h2>
+      <span class="sub">${fmtInt(parts.length)} قطعة تركب على الموديل ده${m.notes ? ' — ' + esc(m.notes) : ''}</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn outline" onclick="modelForm('${m.id}')">✏️ تعديل الموديل</button>
+      <button class="btn green" onclick="go('products')">＋ إضافة صنف</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="toolbar">
+      <input class="search-box" placeholder="🔍 ابحث جوه قطع الموديل بالاسم أو الرقم…" value="${esc(q)}" oninput="state.modelQ=this.value;render()">
+      ${q ? `<button class="btn ghost sm" onclick="state.modelQ='';render()">مسح</button>` : ''}
+    </div>
+    ${list.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>الصنف</th><th>الرقم الأصلي</th><th>أرقام بديلة</th><th>المتاح</th><th>سعر البيع</th><th>الموردون</th><th>فتح</th></tr></thead>
+      <tbody>${list.map(p => {
+        const sup = partSuppliers(p), ch = cheapestSupplier(p);
+        return `<tr>
+          <td><b>${esc(p.name)}</b>${p.brand ? `<br><span style="font-size:11px;color:var(--muted)">${esc(p.brand)}</span>` : ''}</td>
+          <td>${p.partNo ? `<span class="chip">${esc(p.partNo)}</span>` : '-'}</td>
+          <td>${productNumbers(p).filter(n => n !== p.partNo).map(n => `<span class="chip alt">${esc(n)}</span>`).join(' ') || '-'}</td>
+          <td><b>${fmtInt(p.qty)}</b>${num(p.qty) <= 0 ? ' <span class="badge r">نفد</span>' : (num(p.qty) <= num(p.minQty) ? ' <span class="badge o">منخفض</span>' : '')}</td>
+          <td>${fmt(p.salePrice)}</td>
+          <td>${sup.length ? esc(sup[0].name || sup[0].phone || '-') + (ch ? `<br><span style="font-size:11px;color:var(--muted)">${fmt(ch.price)} ${CUR}</span>` : '') : '<span style="color:var(--muted)">—</span>'}</td>
+          <td><button class="btn xs outline" onclick="openProduct('${p.id}')">فتح</button></td>
+        </tr>`;
+      }).join('')}</tbody></table></div>`
+    : `<div class="empty"><span class="big">🚜</span>${q ? 'مفيش قطعة مطابقة جوه الموديل ده' : 'مفيش قطع مربوطة بالموديل ده لسه — افتح الصنف من «المنتجات» وعلّم عليه الموديل'}</div>`}
+  </div>`;
+}
+
+/* ---------- نموذج الموديل ---------- */
+function modelForm(id){
+  const m = id ? modelById(id) : null;
+  const brands = [...new Set(db.models.map(x => x.brand).concat(db.products.map(p => p.brand)).filter(Boolean))].sort((a,b) => a.localeCompare(b,'ar'));
+  showModal(m ? 'تعديل موديل معدة' : '＋ موديل معدة جديد', `
+    <div class="form-grid">
+      <div class="field"><label>الماركة</label><input id="md_brand" value="${esc(m ? m.brand : '')}" list="mdBrands" placeholder="JCB / CAT / Komatsu / Doosan">
+        <datalist id="mdBrands">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></div>
+      <div class="field"><label>الموديل *</label><input id="md_model" value="${esc(m ? m.model : '')}" placeholder="3CX / 320D / PC200 / DX225"></div>
+      <div class="field full"><label>ملاحظات (اختياري)</label><input id="md_notes" value="${esc(m ? (m.notes || '') : '')}" placeholder="مثال: بوكلين حفار — طراز قديم"></div>
+    </div>`,
+    `<button class="btn green" onclick="saveModel(${m ? `'${m.id}'` : 'null'})">💾 حفظ</button>
+     <button class="btn ghost" onclick="closeModal()">إلغاء</button>`);
+  setTimeout(() => { const el = $('#md_model'); if(el) el.focus(); }, 60);
+}
+function saveModel(id){
+  const brand = $('#md_brand').value.trim(), model = $('#md_model').value.trim(), notes = $('#md_notes').value.trim();
+  if(!model) return toast('اكتب اسم الموديل','err');
+  const dup = db.models.find(x => x.id !== id && nrm(x.brand) === nrm(brand) && nrm(x.model) === nrm(model));
+  if(dup) return toast('الموديل ده مسجل بالفعل','err');
+  if(id){
+    const m = modelById(id); if(!m) return;
+    Object.assign(m, {brand, model, notes});
+    toast('تم تعديل الموديل','ok');
+  } else {
+    db.models.push({id:uid(), brand, model, notes, createdAt:nowStr()});
+    toast('تمت إضافة الموديل','ok');
+  }
+  save(); closeModal(); render();
+}
+function deleteModel(id){
+  const m = modelById(id); if(!m) return;
+  const n = modelPartsCount(id);
+  confirmDialog(n ? `الموديل «${modelLabel(m)}» مربوط بـ ${n} قطعة. لو حذفته، القطع تفضل موجودة لكن من غير الموديل ده. متأكد؟`
+                  : `حذف الموديل «${modelLabel(m)}»؟`, () => {
+    db.products.forEach(p => { if(Array.isArray(p.modelIds)) p.modelIds = p.modelIds.filter(x => x !== id); });
+    db.models = db.models.filter(x => x.id !== id);
+    if(state.modelSel === id) state.modelSel = '';
+    logAudit('حذف','data','',`موديل: ${modelLabel(m)}`);
+    save(); render(); toast('تم حذف الموديل','ok');
+  });
+}
+
+/* ---------- صفحة الصنف ---------- */
+function openProduct(id){ state.productId = id; go('product'); }
+function renderProductPage(){
+  const p = db.products.find(x => x.id === state.productId);
+  if(!p){ state.page = 'products'; return renderProducts(); }
+  const ms = productModels(p), nums = productNumbers(p), sups = partSuppliers(p), ch = cheapestSupplier(p);
+  const alts = nums.filter(n => n !== p.partNo);
+  const mv = (p.movements || []).slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).slice(0, 12);
+  const isLow = num(p.qty) <= num(p.minQty), isOut = num(p.qty) <= 0;
+  const margin = num(p.costPrice) > 0 ? (num(p.salePrice) - num(p.costPrice)) / num(p.costPrice) * 100 : null;
+  return `
+  <div class="page-head">
+    <div>
+      <button class="btn ghost sm" onclick="go('products')">→ كل الأصناف</button>
+      <h2 style="margin:8px 0 2px">📦 ${esc(p.name)}</h2>
+      <span class="sub">كود: <b>${esc(p.code)}</b>${p.brand ? ' — ' + esc(p.brand) : ''} ${isOut ? '<span class="badge r">نفد</span>' : isLow ? '<span class="badge o">منخفض</span>' : '<span class="badge g">متوفر</span>'}</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn outline" onclick="itemCard('${p.id}')">🧾 كارت الصنف</button>
+      <button class="btn purple" onclick="adjustStock('${p.id}')">📊 جرد</button>
+      <button class="btn green" onclick="productForm('${p.id}')">✏️ تعديل</button>
+    </div>
+  </div>
+
+  <div class="stats-grid" style="margin-bottom:16px">
+    <div class="stat a"><div class="lbl">المتاح</div><div class="val">${fmtInt(p.qty)}</div></div>
+    <div class="stat g"><div class="lbl">سعر الشراء</div><div class="val">${fmtCompact(p.costPrice)}</div></div>
+    <div class="stat o"><div class="lbl">سعر البيع</div><div class="val">${fmtCompact(p.salePrice)}</div></div>
+    <div class="stat p"><div class="lbl">سعر الجملة</div><div class="val">${num(p.wholesalePrice) ? fmtCompact(p.wholesalePrice) : '-'}</div></div>
+    <div class="stat ${margin === null ? '' : (margin >= 0 ? 'g' : 'r')}"><div class="lbl">هامش الربح</div><div class="val">${margin === null ? '-' : digitsOut((Math.round(margin * 10) / 10) + '%')}</div></div>
+  </div>
+
+  <div class="pdgrid">
+    <div class="card" style="margin:0">
+      <h3>🚜 يركب على موديلات</h3>
+      ${ms.length ? `<div class="chips">${ms.map(m => `<span class="chip model" onclick="state.modelSel='${m.id}';state.modelQ='';go('models')" title="اعرض كل قطع الموديل">${esc(modelLabel(m))}</span>`).join('')}</div>`
+        : `<div class="empty" style="padding:16px">لسه مش مربوط بموديل — <a href="#" onclick="productForm('${p.id}');return false">اربطه من هنا</a></div>`}
+    </div>
+    <div class="card" style="margin:0">
+      <h3>🔢 الأرقام</h3>
+      ${nums.length ? `<div class="chips">
+        ${p.partNo ? `<span class="chip oem" title="الرقم الأصلي (OEM)">${esc(p.partNo)}</span>` : ''}
+        ${alts.map(n => `<span class="chip alt">${esc(n)}</span>`).join('')}
+      </div>` : '<div class="empty" style="padding:16px">مفيش أرقام مسجلة</div>'}
+      ${p.models ? `<div class="hint" style="margin-top:10px">نص قديم: ${esc(p.models)}</div>` : ''}
+    </div>
+    <div class="card" style="margin:0;grid-column:1/-1">
+      <h3>🏭 الموردون وسعر الشراء منهم</h3>
+      ${sups.length ? `<div class="suplist">${sups.map(s => {
+        const diff = num(s.price) && num(p.costPrice) ? num(s.price) - num(p.costPrice) : null;
+        return `<div class="supitem">
+          <div class="supname"><b>${esc(s.name || s.phone || '-')}</b>${ch && ch === s ? ' <span class="badge g">أرخص سعر</span>' : ''}</div>
+          <div class="supmeta">
+            ${s.phone ? `<a href="tel:${esc(s.phone)}">📞 ${esc(s.phone)}</a>` : ''}
+            <span>سعر الشراء: <b>${num(s.price) ? fmt(s.price) + ' ' + CUR : '-'}</b></span>
+            ${diff !== null && diff !== 0 ? `<span>${diff < 0 ? 'أرخص من آخر سعر بـ' : 'أغلى من آخر سعر بـ'} <b>${fmt(Math.abs(diff))} ${CUR}</b></span>` : ''}
+          </div>
+        </div>`;}).join('')}</div>` : '<div class="empty" style="padding:16px">مفيش موردين مسجلين للقطعة</div>'}
+    </div>
+    <div class="card" style="margin:0;grid-column:1/-1">
+      <h3>📋 آخر حركات المخزون</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>التاريخ</th><th>الحركة</th><th>الكمية</th><th>السعر</th><th>المرجع / ملاحظة</th></tr></thead>
+        <tbody>${mv.map(m => `<tr><td>${esc(arDateLong(dateOnly(String(m.date||''))))} ${esc(String(m.date||'').slice(11,16))}</td><td>${esc(MV_LABEL[m.type] || m.type)}</td>
+          <td style="color:${num(m.qty) >= 0 ? 'var(--success)' : 'var(--danger)'}"><b>${num(m.qty) > 0 ? '+' : ''}${fmtInt(m.qty)}</b></td><td>${m.price ? fmt(m.price) : '-'}</td><td>${esc(m.ref || '')} ${esc(m.note || '')}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty">لا توجد حركات مسجلة</div></td></tr>'}</tbody>
+      </table></div>
+    </div>
+  </div>`;
+}
+
+/* ---------- ستايل القسم ---------- */
+(function(){
+  const css = document.createElement('style');
+  css.textContent = `
+  .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+  .mcard{padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:var(--surface-2);cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s}
+  .mcard:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:color-mix(in srgb,var(--primary) 40%,var(--border))}
+  .mcard .mbrand{font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+  .mcard .mmodel{font-size:18px;font-weight:800;margin:2px 0 10px}
+  .mcard .mfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+  .mcard .mfoot .badge{white-space:nowrap;flex:none}
+  .mcard .macts{display:flex;align-items:center;gap:8px;flex:none}
+  .mcard .mact{color:var(--primary);cursor:pointer;font-weight:700}
+  .mcard .mact.danger{color:var(--danger)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--surface-3);border:1px solid var(--border);font-size:12px;font-weight:700;white-space:nowrap}
+  .chip.oem{background:color-mix(in srgb,var(--primary) 12%,var(--card));border-color:color-mix(in srgb,var(--primary) 35%,var(--border));color:var(--primary)}
+  .chip.alt{background:var(--surface-2)}
+  .chip.model{cursor:pointer;background:color-mix(in srgb,var(--success) 12%,var(--card));border-color:color-mix(in srgb,var(--success) 35%,var(--border));color:var(--success)}
+  .mpgroup{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--border)}
+  #f_models_pick{max-height:240px;overflow-y:auto;padding:2px 2px 2px 0}
+  .mpbrand{flex:0 0 92px;font-size:12px;font-weight:800;color:var(--muted);padding-top:4px}
+  .mpchips{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+  .mpchip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2);font-size:12.5px;font-weight:700;cursor:pointer;flex:none;white-space:nowrap}
+  .mpchip input[type=checkbox]{width:16px;height:16px;min-height:0;padding:0;margin:0;border:0;background:none;box-shadow:none;flex:none}
+  .mpchip.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,var(--card))}
+  .psrow{display:grid;grid-template-columns:1.4fr 1fr .9fr auto;gap:8px;align-items:center;margin-bottom:8px}
+  .psrow input{width:100%}
+  .pdgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+  .suplist{display:flex;flex-direction:column;gap:10px}
+  .supitem{padding:10px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);display:grid;grid-template-columns:minmax(200px,1fr) auto;gap:4px 18px;align-items:center}
+  .supname{font-size:13.5px}
+  .supmeta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted)}
+  .supmeta b{color:var(--text)}
+  .supmeta a{color:var(--primary);font-weight:700}
+  @media(max-width:640px){
+    .psrow{grid-template-columns:1fr 1fr auto;grid-auto-rows:auto}
+    .psrow input[placeholder="سعر الشراء"]{grid-column:1/3}
+    .mgrid{grid-template-columns:1fr 1fr}
+    .mcard .mmodel{font-size:16px}
+    .mcard .mfoot{font-size:11px;gap:6px}
+    .supitem{grid-template-columns:1fr;gap:2px}
+    .supname{margin-bottom:4px}
+    .mcard .macts{gap:6px}
+    .mpbrand{flex:0 0 70px;font-size:11px}
+    .pdgrid{grid-template-columns:1fr}
+  }`;
+  document.head.appendChild(css);
 })();
 
 </script>
