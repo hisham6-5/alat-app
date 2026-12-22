@@ -1774,6 +1774,177 @@ body.nav-top .nav-item:active{transform:scale(.97)}
   #loginScreen .gl-submit::after{animation:none}
 }
 </style>
+<style id="glassLockV2Css">
+/* ===== شاشة الدخول V2 — كارت زجاج مقسوم نصين بخط ضوء (مرجع الريل) ===== */
+#loginScreen .gl-stage{max-width:min(900px,100%)}
+#loginScreen .gl-card{
+  padding:0;border-radius:30px;text-align:start;overflow:hidden;
+  display:grid;grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr);
+  min-height:408px;align-items:stretch;
+}
+/* الناحية اليمين: الترحيب والهوية */
+#loginScreen .gl-aside{
+  position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:18px;
+  padding:28px 30px 24px;
+  background:
+    radial-gradient(130% 95% at 100% 0%,rgba(255,255,255,.10),transparent 62%),
+    linear-gradient(205deg,rgba(255,255,255,.055),rgba(255,255,255,.012) 58%,rgba(254,181,1,.055));
+}
+#loginScreen .gl-aside::after{
+  content:"";position:absolute;top:7%;bottom:7%;left:0;width:1px;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(255,255,255,.26) 20%,rgba(255,255,255,.52) 50%,rgba(255,255,255,.24) 80%,transparent);
+  box-shadow:0 0 26px rgba(255,255,255,.22);
+}
+#loginScreen .gl-aside .gl-brand{display:flex;flex-direction:row;align-items:center;gap:12px;margin:0}
+#loginScreen .gl-aside .gl-logo-tile{width:58px;height:58px;border-radius:17px;padding:6px;flex:0 0 58px}
+#loginScreen .gl-aside .gl-brand h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.3px;color:#F8F6F1;direction:ltr}
+#loginScreen .gl-welcome h2{margin:0;font-size:clamp(25px,2.4vw,31px);line-height:1.24;font-weight:800;letter-spacing:-.5px;color:#FAF8F3}
+#loginScreen .gl-welcome p{margin:11px 0 0;font-size:13px;font-weight:400;line-height:1.85;color:rgba(246,244,239,.56);
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#loginScreen .gl-head{margin:0;padding-top:15px;border-top:1px solid rgba(255,255,255,.10);text-align:start;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#loginScreen .gl-time{font-size:27px;font-weight:700;line-height:1;letter-spacing:.5px;color:rgba(250,248,243,.92)}
+#loginScreen .gl-time small{font-size:12px;font-weight:500;opacity:.6}
+#loginScreen .gl-date{margin:0;font-size:12px;font-weight:500;color:rgba(246,244,239,.42)}
+
+/* الناحية الشمال: الفورم */
+#loginScreen .gl-main{position:relative;display:flex;flex-direction:column;justify-content:center;
+  padding:30px 30px 24px;background:linear-gradient(200deg,rgba(0,0,0,.05),rgba(0,0,0,.14))}
+#loginScreen .gl-title{margin:0 0 18px;font-size:22px;font-weight:800;letter-spacing:-.3px;color:#FAF8F3}
+#loginScreen .gl-panels{align-content:center}
+#loginScreen .gl-panel{transition:opacity .40s ease,transform .58s cubic-bezier(.2,.9,.2,1),filter .40s ease,visibility 0s linear .40s}
+#loginScreen .gl-done{transform:translateX(38px) scale(.97);min-height:0}
+#loginScreen .gl-card.is-done .gl-login{transform:translateX(-38px) scale(.97)}
+
+/* الحقول بخط سفلي وأيقونة قدّامها — زي الريل */
+#loginScreen .gl-field{height:52px;border-radius:0;background:transparent;border:0;
+  border-bottom:1px solid rgba(255,255,255,.20);transition:border-color .25s,box-shadow .25s}
+#loginScreen .gl-field:focus-within{border-bottom-color:rgba(254,181,1,.8);
+  box-shadow:0 1px 0 0 rgba(254,181,1,.55);background:transparent}
+#loginScreen .gl-fico{flex:0 0 34px;display:flex;align-items:center;justify-content:center;
+  color:rgba(246,244,239,.48);transition:color .25s}
+#loginScreen .gl-field:focus-within .gl-fico{color:#FEB501}
+#loginScreen .gl-fico svg{width:17px;height:17px}
+#loginScreen #pinInput{padding:0 4px!important;border-radius:0;letter-spacing:.2em;font-size:16px}
+#loginScreen .gl-eye{flex:0 0 40px;width:40px;height:40px;margin-inline-end:0;border-radius:10px}
+#loginScreen .gl-err{min-height:15px;margin:6px 0 0;font-size:12px}
+
+/* الزرار كبسولة */
+#loginScreen .gl-submit{height:54px;margin-top:24px;border-radius:999px;font-size:16.5px;box-shadow:0 12px 26px -16px rgba(254,181,1,.8),inset 0 1px 0 rgba(255,255,255,.55)}
+#loginScreen .gl-nopin{margin:14px 0 0;font-size:11.5px;text-align:center}
+#loginScreen .gl-note{margin:20px 0 0;font-size:11.5px;text-align:center;color:rgba(246,244,239,.42)}
+
+/* موبايل: الكارت عمود واحد */
+@media(max-width:840px){
+  #loginScreen .gl-stage{max-width:470px}
+  #loginScreen .gl-card{grid-template-columns:minmax(0,1fr);min-height:0;border-radius:26px}
+  #loginScreen .gl-aside{flex-direction:row;align-items:center;justify-content:space-between;gap:14px;
+    padding:16px 18px 15px;background:linear-gradient(200deg,rgba(255,255,255,.07),rgba(255,255,255,.015))}
+  #loginScreen .gl-aside::after{top:auto;left:10%;right:10%;bottom:0;width:auto;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.30),transparent);box-shadow:none}
+  #loginScreen .gl-aside .gl-logo-tile{width:46px;height:46px;border-radius:14px;padding:5px;flex:0 0 46px}
+  #loginScreen .gl-aside .gl-brand h1{font-size:15px}
+  #loginScreen .gl-welcome{display:none}
+  #loginScreen .gl-head{flex-direction:column;align-items:flex-end;gap:3px;text-align:end;padding-top:0;border-top:0}
+  #loginScreen .gl-time{font-size:20px}
+  #loginScreen .gl-time small{font-size:10px}
+  #loginScreen .gl-date{font-size:11px}
+  #loginScreen .gl-main{padding:20px 18px 20px}
+  #loginScreen .gl-title{margin:0 0 16px;font-size:20px}
+  #loginScreen .gl-submit{margin-top:18px;height:52px}
+}
+@media(max-height:560px){
+  #loginScreen.glass-lock{overflow-y:auto;align-items:flex-start;padding-top:14px}
+  #loginScreen .gl-stage{max-width:520px}
+  #loginScreen .gl-card{min-height:0;grid-template-columns:minmax(0,1fr)}
+  #loginScreen .gl-aside{flex-direction:row;align-items:center;justify-content:space-between;
+    padding:14px 18px 13px;background:linear-gradient(200deg,rgba(255,255,255,.07),rgba(255,255,255,.015))}
+  #loginScreen .gl-aside::after{top:auto;left:10%;right:10%;bottom:0;width:auto;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.30),transparent);box-shadow:none}
+  #loginScreen .gl-aside .gl-logo-tile{width:44px;height:44px;flex:0 0 44px;padding:5px}
+  #loginScreen .gl-welcome{display:none}
+  #loginScreen .gl-head{flex-direction:column;align-items:flex-end;gap:2px;padding-top:0;border-top:0}
+  #loginScreen .gl-time{font-size:19px}
+  #loginScreen .gl-main{padding:14px 18px 14px}
+  #loginScreen .gl-title{margin:0 0 10px;font-size:18px}
+  #loginScreen .gl-field{height:44px}
+  #loginScreen .gl-submit{margin-top:12px;height:46px;font-size:15px}
+  #loginScreen .gl-note{margin-top:10px;font-size:11px}
+  #loginScreen .gl-err{min-height:12px;margin-top:4px}
+}
+@media(max-height:760px) and (min-width:841px){
+  #loginScreen .gl-card{min-height:392px}
+  #loginScreen .gl-aside{padding:26px 28px 24px;gap:16px}
+  #loginScreen .gl-main{padding:26px 28px 22px}
+  #loginScreen .gl-welcome h2{font-size:27px}
+  #loginScreen .gl-aside .gl-logo-tile{width:52px;height:52px;flex:0 0 52px}
+}
+
+/* كارت الإحصائية يرفع ٥ بكسل عند المرور — من كود الريل نفسه */
+.stat:hover{transform:translateY(-5px)}
+@media (prefers-reduced-motion:reduce){#loginScreen .gl-panel{transition:none}}
+</style>
+<style id="navfold-css">
+/* ===== درس الريل: السايدبار الزجاجي اللي بيتقفل لأيقونات — مطبّق على القائمة العلوية ===== */
+body.nav-top .nav-fold-btn{
+  flex:0 0 auto;width:34px;height:34px;margin:0 2px 0 8px;
+  display:flex;align-items:center;justify-content:center;
+  border:0;border-radius:11px;cursor:pointer;position:relative;z-index:3;
+  color:rgba(255,255,255,.84);
+  background:rgba(255,255,255,.10);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.20),inset 0 1px 0 rgba(255,255,255,.30);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  transition:background .18s ease,color .18s ease,transform .18s ease;
+}
+body.nav-top .nav-fold-btn:hover{background:rgba(255,255,255,.19);color:#fff;transform:translateY(-1px)}
+body.nav-top .nav-fold-btn:active{transform:translateY(0) scale(.95)}
+body.nav-top .nav-fold-btn:focus-visible{outline:2px solid #ffd77a;outline-offset:2px}
+body.nav-top .nav-fold-btn svg{width:18px;height:18px;display:block;
+  transition:transform .46s cubic-bezier(.32,1.16,.42,1)}
+body.nav-top.nav-fold .nav-fold-btn svg{transform:rotate(180deg)}
+body.nav-top.sb-light .nav-fold-btn{color:#334155;background:rgba(15,23,42,.06);
+  box-shadow:inset 0 0 0 1px rgba(15,23,42,.10)}
+
+/* الأسماء: تختفي فورًا (0.11s) وترجع بالترتيب من أول الصفحة لآخرها */
+body.nav-top .nav-item{
+  transition:color .18s ease,background .18s ease,transform .18s ease,
+             padding .5s cubic-bezier(.32,1.16,.42,1),gap .5s cubic-bezier(.32,1.16,.42,1);
+}
+body.nav-top .nav-item .nl{
+  display:inline-block!important;overflow:hidden;white-space:nowrap;
+  max-width:220px;opacity:1;transform:translateX(0);
+  transition:max-width .5s cubic-bezier(.32,1.16,.42,1),
+             opacity .3s calc(150ms + var(--i,0) * 22ms),
+             transform .46s calc(150ms + var(--i,0) * 22ms);
+}
+body.nav-top.nav-fold .nav-item .nl{
+  max-width:0!important;opacity:0;transform:translateX(8px);
+  transition:max-width .5s cubic-bezier(.32,1.16,.42,1),
+             opacity .11s linear,transform .11s linear;
+}
+body.nav-top.nav-fold .nav-item{padding:0 6px!important;gap:0!important}
+body.nav-top.nav-fold .nav-item .nbadge{margin-inline-start:0;position:absolute;top:2px;left:2px;
+  min-width:15px;height:15px;font-size:9.5px;padding:0 3px}
+
+/* الشارة الزجاجية اللي بتطلع باسم الصفحة لما تكون مطويّة (زي الريل) */
+#navChip{
+  position:absolute;left:0;top:0;z-index:5;pointer-events:none;
+  padding:5px 10px;border-radius:9px;font-size:12px;font-weight:600;line-height:1.5;
+  color:#fff;white-space:nowrap;opacity:0;
+  background:linear-gradient(180deg,rgba(46,64,116,.92),rgba(20,30,62,.94));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),0 8px 20px rgba(4,10,32,.35);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  transition:opacity .14s ease,transform .18s cubic-bezier(.32,1.16,.42,1);
+  transform:translateY(-4px);
+}
+#navChip.on{opacity:1;transform:translateY(0)}
+body.nav-top.sb-light #navChip{color:#0f172a;background:rgba(255,255,255,.96);
+  box-shadow:inset 0 0 0 1px rgba(15,23,42,.10),0 8px 20px rgba(15,30,70,.14)}
+
+@media (prefers-reduced-motion:reduce){
+  body.nav-top .nav-item,body.nav-top .nav-item .nl,body.nav-top .nav-fold-btn svg,#navChip{
+    transition:none!important}
+}
+</style>
 </head>
 <body class="login-locked">
 
@@ -1789,47 +1960,49 @@ body.nav-top .nav-item:active{transform:scale(.97)}
     <span class="gl-grain"></span>
   </div>
   <div class="gl-stage">
-    <div class="gl-head">
-      <div class="gl-time"><span id="glClockH">٣:٠٠</span><small id="glClockAp">م</small></div>
-      <div class="gl-date" id="glDate"></div>
-    </div>
     <form class="gl-card" id="glCard" onsubmit="event.preventDefault();glassLockSubmit();return false" novalidate>
       <span class="gl-sheen" aria-hidden="true"></span>
-      <div class="gl-brand">
-        <div class="gl-logo-tile"><img data-brand-logo alt="شعار AlAT..CO"></div>
-        <h1 id="loginHeading">AlAT..CO</h1>
-        <p id="loginSubtitle"></p>
-      </div>
-      <div class="gl-panels">
-        <div class="gl-panel gl-login">
-          <div id="pinBox" style="display:none">
-            <label class="gl-lab" for="pinInput">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg>
-              الرقم السري
-            </label>
-            <div class="gl-field">
-              <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••••" aria-describedby="pinErr">
-              <button class="gl-eye" id="glEye" type="button" aria-pressed="false" aria-label="إظهار الرقم السري" onclick="glassLockEye()">
-                <svg class="gl-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                <svg class="gl-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"></path><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9"></path><path d="M6.6 6.9A16.6 16.6 0 0 0 2 12s3.6 6 10 6a9.7 9.7 0 0 0 4.2-.9"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
-              </button>
-            </div>
-            <div class="gl-err" id="pinErr" role="alert" aria-live="polite"></div>
-          </div>
-          <button class="gl-submit" id="enterProgramButton" type="button" onclick="glassLockSubmit()">
-            <span class="gl-lbl">دخول</span>
-            <span class="gl-load" aria-hidden="true"><span class="gl-spin"></span>لحظة…</span>
-          </button>
-          <div class="gl-nopin" id="glNoPin" hidden>مفيش رقم سري لسه — تقدر تحطه من الإعدادات</div>
+      <aside class="gl-aside">
+        <div class="gl-brand">
+          <div class="gl-logo-tile"><img data-brand-logo alt="شعار AlAT..CO"></div>
+          <h1 id="loginHeading">AlAT..CO</h1>
         </div>
-        <div class="gl-panel gl-done" id="glDone">
-          <div class="gl-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.6l4.4 4.4L19 7.2"></path></svg></div>
-          <h2>أهلاً بيك</h2>
-          <p>البرنامج اتفتح</p>
+        <div class="gl-welcome">
+          <h2>أهلاً بيك تاني!</h2>
+          <p id="loginSubtitle"></p>
+        </div>
+        <div class="gl-head">
+          <div class="gl-time"><span id="glClockH">٣:٠٠</span><small id="glClockAp">م</small></div>
+          <div class="gl-date" id="glDate"></div>
+        </div>
+      </aside>
+      <div class="gl-main">
+        <div class="gl-panels">
+          <div class="gl-panel gl-login">
+            <h3 class="gl-title">تسجيل الدخول</h3>
+            <div id="pinBox" style="display:none">
+              <div class="gl-field">
+                <span class="gl-fico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"></rect><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"></path></svg></span>
+                <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••••" aria-label="الرقم السري" aria-describedby="pinErr">
+                <button class="gl-eye" id="glEye" type="button" aria-pressed="false" aria-label="إظهار الرقم السري" onclick="glassLockEye()"><svg class="gl-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg><svg class="gl-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"></path><path d="M10.6 6.2A9.9 9.9 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9"></path><path d="M6.6 6.9A16.6 16.6 0 0 0 2 12s3.6 6 10 6a9.7 9.7 0 0 0 4.2-.9"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg></button>
+              </div>
+              <div class="gl-err" id="pinErr" role="alert" aria-live="polite"></div>
+            </div>
+            <button class="gl-submit" id="enterProgramButton" type="button" onclick="glassLockSubmit()">
+              <span class="gl-lbl">دخول</span>
+              <span class="gl-load" aria-hidden="true"><span class="gl-spin"></span>لحظة…</span>
+            </button>
+            <div class="gl-nopin" id="glNoPin" hidden>مفيش رقم سري لسه — تقدر تحطه من الإعدادات</div>
+            <div class="gl-note" id="loginNote"></div>
+          </div>
+          <div class="gl-panel gl-done" id="glDone">
+            <div class="gl-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.6l4.4 4.4L19 7.2"></path></svg></div>
+            <h2>أهلاً بيك</h2>
+            <p>البرنامج اتفتح</p>
+          </div>
         </div>
       </div>
     </form>
-    <div class="gl-note" id="loginNote"></div>
   </div>
 </section>
 
@@ -10515,6 +10688,7 @@ function syncOffset(){
 
 function start(){
   try{ build(); }catch(e){ return; }
+  window.__navFoldHook={snap:snap,scroll:scrollActive};
   syncOffset();
   snap();
   scrollActive(false);
@@ -10646,6 +10820,143 @@ document.addEventListener('visibilitychange',function(){
 });
 if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',start); } else { start(); }
 setTimeout(start,400);
+})();
+</script>
+<script id="navfold-js">
+/* ===== طوي القائمة العلوية لأيقونات (فكرة السايدبار اللي بيتقفل) ===== */
+(function(){
+'use strict';
+var KEY='sasso_nav_fold';
+var nav=null,topnav=null,btn=null,chip=null,raf=0,folded=false,built=false;
+
+function hook(){ return window.__navFoldHook||null; }
+
+function setIdx(){
+  if(!nav) return;
+  var items=nav.querySelectorAll('.nav-item');
+  for(var i=0;i<items.length;i++) items[i].style.setProperty('--i',i);
+}
+
+function stripTitles(on){
+  if(!nav) return;
+  var items=nav.querySelectorAll('.nav-item');
+  for(var i=0;i<items.length;i++){
+    var it=items[i];
+    if(on){
+      if(it.hasAttribute('title')){ it.setAttribute('data-nf-title',it.getAttribute('title')); it.removeAttribute('title'); }
+    }else if(it.hasAttribute('data-nf-title')){
+      it.setAttribute('title',it.getAttribute('data-nf-title')); it.removeAttribute('data-nf-title');
+    }
+  }
+}
+
+function hideChip(){ if(chip) chip.classList.remove('on'); }
+
+function showChip(it){
+  if(!topnav) return;
+  if(!chip){
+    chip=document.createElement('div');
+    chip.id='navChip'; chip.setAttribute('aria-hidden','true');
+    topnav.appendChild(chip);
+  }
+  var label=it.getAttribute('data-nf-title')||it.getAttribute('title')||'';
+  if(!label){ var s=it.querySelector('.nl'); label=s?s.textContent:''; }
+  if(!label){ hideChip(); return; }
+  var r=it.getBoundingClientRect(), tr=topnav.getBoundingClientRect();
+  chip.textContent=label;
+  chip.style.top=(r.bottom-tr.top+8)+'px';
+  chip.style.transform='translateX('+Math.round(r.left-tr.left+r.width/2)+'px) translateX(-50%) translateY(-4px)';
+  chip.classList.add('on');
+  requestAnimationFrame(function(){
+    chip.style.transform='translateX('+Math.round(r.left-tr.left+r.width/2)+'px) translateX(-50%) translateY(0)';
+  });
+}
+
+/* المستطيل الزجاجي يمشي مع العناصر وهي بتنكمش/بتتفتح */
+function track(){
+  var h=hook();
+  if(!h){ return; }
+  if(raf) cancelAnimationFrame(raf);
+  var t0=0;
+  function frame(ts){
+    if(!t0) t0=ts;
+    h.snap();
+    if(ts-t0<640){ raf=requestAnimationFrame(frame); }
+    else { raf=0; h.snap(); h.scroll(false); }
+  }
+  raf=requestAnimationFrame(frame);
+}
+
+function apply(fold,save){
+  folded=!!fold;
+  document.body.classList.toggle('nav-fold',folded);
+  if(btn){
+    btn.setAttribute('aria-expanded',folded?'false':'true');
+    var lbl=folded?'فتح أسماء القائمة':'طوي أسماء القائمة';
+    btn.setAttribute('aria-label',lbl);
+    btn.setAttribute('title',lbl+' (Alt+B)');
+  }
+  setIdx(); stripTitles(folded); hideChip();
+  if(save){ try{ localStorage.setItem(KEY,folded?'1':'0'); }catch(e){} }
+  track();
+}
+
+function build(){
+  if(built||!topnav) return;
+  var inner=topnav.querySelector('.topnav-in')||topnav;
+  btn=document.createElement('button');
+  btn.type='button'; btn.id='navFold'; btn.className='nav-fold-btn';
+  btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" '+
+    'stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l6 7-6 7"/><path d="M12 5l6 7-6 7"/></svg>';
+  inner.appendChild(btn);
+  btn.addEventListener('click',function(){ apply(!folded,true); });
+  built=true;
+
+  nav.addEventListener('pointerover',function(e){
+    if(!folded) return;
+    var it=(e.target&&e.target.closest)?e.target.closest('.nav-item'):null;
+    if(it&&nav.contains(it)) showChip(it);
+  },{passive:true});
+  nav.addEventListener('pointerout',function(e){
+    if(!folded) return;
+    var to=(e.relatedTarget&&e.relatedTarget.closest)?e.relatedTarget.closest('.nav-item'):null;
+    if(!to) hideChip();
+  },{passive:true});
+  nav.addEventListener('scroll',hideChip,{passive:true});
+  window.addEventListener('blur',hideChip,{passive:true});
+
+  if(window.MutationObserver){
+    new MutationObserver(function(){ setIdx(); if(folded) stripTitles(true); hideChip(); })
+      .observe(nav,{childList:true});
+  }
+}
+
+document.addEventListener('keydown',function(e){
+  if(!btn) return;
+  if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey) return;
+  if(e.key!=='b'&&e.key!=='B'&&e.code!=='KeyB') return;
+  var t=e.target;
+  if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable)) return;
+  e.preventDefault(); apply(!folded,true);
+});
+
+function init(){
+  nav=document.getElementById('nav');
+  topnav=document.getElementById('topnav');
+  if(!nav||!topnav) return false;
+  build();
+  setIdx();
+  var start=false;
+  try{ start=localStorage.getItem(KEY)==='1'; }catch(e){}
+  if(start) apply(true,false); else apply(false,false);
+  return true;
+}
+
+if(!init()){
+  document.addEventListener('DOMContentLoaded',function(){
+    if(!init()) setTimeout(init,150);
+  });
+}
 })();
 </script>
 </body>
